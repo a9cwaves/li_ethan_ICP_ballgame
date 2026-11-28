@@ -157,6 +157,24 @@ class Player(Sprite):
         elif not stair: #no longer touching stair
             self.game.transitioning = False #don't transition
 
+        key_hits = pg.sprite.spritecollide(self, self.game.all_keys, True)
+        if key_hits:
+            for i in range(20): # number of particles that are created
+                Particle(self.game,key_hits[0].rect.centerx,key_hits[0].rect.centery)            
+            self.game.key_count += len(key_hits)
+            self.game.pickup_snd.play()
+
+        keys = pg.key.get_pressed()
+
+        if keys[pg.K_e] and self.game.key_count > 0:
+            nearby_area = self.rect.inflate(24, 24) #the area where the key can be used
+            for door in self.game.all_doors:
+                if nearby_area.colliderect(door.rect): #in the area
+                    door.open_door() #kill
+                    self.game.key_count -= 1
+                    self.game.dooropen_snd.play()
+                    break
+        
         self.animate() #calls the function
         # self.pos += self.vel * self.game.dt # d = v * t
         self.hit_rect.centerx = self.pos.x
@@ -263,7 +281,37 @@ class RBench(Sprite):
             self.y = y*TILESIZE
             self.rect.x = self.x
             self.rect.y = self.y
+class Key(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_keys
+        Sprite.__init__(self, self.groups)
+        self.game = game
 
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        gold = (255, 215, 0)
+
+        pg.draw.circle(self.image, gold, (10, 12), 6, 3)
+        pg.draw.line(self.image, gold, (14, 16), (24, 26), 3)
+        pg.draw.line(self.image, gold, (20, 22), (23, 19), 3)
+        pg.draw.line(self.image, gold, (23, 25), (26, 22), 3)
+
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x * TILESIZE, y * TILESIZE)
+
+class Door(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_walls, game.all_doors
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        #used chatgpt to help draw the sprite door
+        self.image = pg.Surface((TILESIZE, 10))
+        self.image.fill((120, 70, 25))
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x * TILESIZE,y * TILESIZE + (TILESIZE - 10) // 2)
+
+    def open_door(self): #when it is opened, it will remove itself
+        self.game.all_walls.remove(self)
+        self.kill()
 class Particle(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_particles

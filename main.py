@@ -44,6 +44,7 @@ class Game: #initialize class Game
         self.transitioning = False #whether if player is switching floors or not
         self.time_left = 120 #countdown duration
         self.game_over = False
+        self.key_count = 0
 
 
     def load_data(self,map):
@@ -56,6 +57,8 @@ class Game: #initialize class Game
         #sound handling
         self.snd_dir = path.join(self.game_dir,'audio')
         self.pickup_snd = pg.mixer.Sound(path.join(self.snd_dir, "pickup.mp3"))
+        self.dooropen_snd = pg.mixer.Sound(path.join(self.snd_dir, "dooropen.mp3"))
+
         self.map = Map(path.join(self.game_dir, map))
 
         try:
@@ -85,6 +88,8 @@ class Game: #initialize class Game
         self.all_coins = pg.sprite.Group()
         self.all_powerups = pg.sprite.Group()
         self.all_particles = pg.sprite.Group()
+        self.all_keys = pg.sprite.Group()
+        self.all_doors = pg.sprite.Group()
 
         for row, tiles in enumerate(self.map.data): #look into level 1 text
             for col, tile, in enumerate(tiles): #check each of the tiles
@@ -106,6 +111,10 @@ class Game: #initialize class Game
                     Stair0(self,col,row)
                 if tile == '9':
                     Stair9(self,col,row)
+                if tile == 'K':
+                    Key(self,col,row)
+                if tile == "D":
+                    Door(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -141,14 +150,15 @@ class Game: #initialize class Game
         # self.all_sprites.update()
         self.camera.update(self.player) #make it stay centered on the player
         if self.game_over:
-            return
+            return #stops the method from running because its over
 
-        self.time_left -= self.dt
+        self.time_left -= self.dt #subtracts time
         if self.time_left <= 0:
-            self.time_left = 0
+            self.time_left = 0 #won't display (-) #
             self.game_over = True
-            return
+            return #stops sprites from moving again
 
+        #update sprites and camera
         self.all_sprites.update()
         self.camera.update(self.player)
         
@@ -165,14 +175,14 @@ class Game: #initialize class Game
             #adjust position of sprite the pos in the game world using the camera offset
             #used chatgpt to help me solve the issue, the previous line would not work, had to use blit
             self.screen.blit(sprite.image, self.camera.apply(sprite)) #draws each sprite in the screen based on camera (first parameter is image, second is position)
-        self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
-        self.draw_text(f"Time: {int(self.time_left)}",24,WHITE,WIDTH - 80,10)
+        # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
+        self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
+        self.draw_text(f"Keys: {self.key_count}", 24, WHITE, 60, HEIGHT - 40)
 
         if self.game_over:
             overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
-            overlay.fill((0, 0, 0, 170))
+            overlay.fill((0, 0, 0, 170)) #gray transparent background
             self.screen.blit(overlay, (0, 0))
-
             self.draw_text("THE TRAIN HAS DEPARTED",48,WHITE,WIDTH // 2,HEIGHT // 2)
         
         # self.draw_text(f"Coins: " + str(self.player.coins), 24, WHITE, WIDTH/2, HEIGHT/7 + 10)
