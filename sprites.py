@@ -69,25 +69,25 @@ class Player(Sprite):
         self.current_frame = 0
 
     def get_keys(self):
-        # self.vel = vec(0,0)
+        self.vel = vec(0,0)
         keys = pg.key.get_pressed() #boolean value returned if keyboard pressed
         if keys[pg.K_LEFT] or keys[pg.K_a]: #if these keys are pressed
-            self.acc.x = -PLAYER_SPEED
-            # self.vel.x = -PLAYER_SPEED
+            # self.acc.x = -PLAYER_SPEED
+            self.vel.x = -PLAYER_SPEED
         if keys[pg.K_RIGHT] or keys[pg.K_d]:
-            self.acc.x = PLAYER_SPEED
-            # self.vel.x = PLAYER_SPEED
+            # self.acc.x = PLAYER_SPEED
+            self.vel.x = PLAYER_SPEED
         if keys[pg.K_UP] or keys[pg.K_w]:
-            self.acc.y = -PLAYER_SPEED
-            # self.vel.y = -PLAYER_SPEED
+            # self.acc.y = -PLAYER_SPEED
+            self.vel.y = -PLAYER_SPEED
         if keys[pg.K_DOWN] or keys[pg.K_s]:
-            self.acc.y = PLAYER_SPEED
-            # self.vel.y = PLAYER_SPEED
+            # self.acc.y = PLAYER_SPEED
+            self.vel.y = PLAYER_SPEED
         #check to see if player is moving diagonal
-        if self.vel.x != 0 and self.vel.y != 0:
-            self.vel *= 0.7071
-        if keys[pg.K_SPACE]:
-            self.jump()
+        if self.vel.length_squared() > 0:
+            self.vel = self.vel.normalize() * PLAYER_SPEED
+        # if keys[pg.K_SPACE]:
+        #     self.jump()
 
     def jump(self):
         self.rect.y += 2 #move down slightly to check for walls below
@@ -122,18 +122,26 @@ class Player(Sprite):
         #                     self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)]
         
     def update(self):
-        self.is_jumping()
-        self.acc = vec(0,0) #gravity
+        # self.is_jumping()q
+        # self.acc = vec(0,0) #gravity
         self.get_keys() #senses when keys are pressed
-        self.acc.x += self.vel.x * PLAYER_FRIC
-        self.acc.y += self.vel.y * PLAYER_FRIC
-        self.vel += self.acc
+
+        # self.acc.x += self.vel.x * PLAYER_FRIC
+        # self.acc.y += self.vel.y * PLAYER_FRIC
+        # self.vel += self.acc
+
+        self.rect.center = self.pos
+        self.pos += self.vel * self.game.dt
+        self.hit_rect.centerx = self.pos.x
+
         if abs(self.vel.x) <0.1:
             self.vel.x=0
         if abs(self.vel.y) <0.1:
             self.vel.y=0
+
         # self.rect.center = self.pos
-        self.pos += self.vel + 0.5*self.acc #short kinematics equation in physics
+        # self.pos += self.vel + 0.5*self.acc #short kinematics equation in physics
+
         hits = pg.sprite.spritecollide(self,self.game.all_coins, True)
         if hits:
             for i in range(20): # number of particles that are created
@@ -148,9 +156,7 @@ class Player(Sprite):
             self.game.change_level(stair.target_level) #switches to the other level
         elif not stair: #no longer touching stair
             self.game.transitioning = False #don't transition
-        # pu_hits = pg.sprite.spritecollide(self,self.game.all_powerups, True)
-        # if pu_hits:
-        #     self.acc(5,PLAYER_GRAV)
+
         self.animate() #calls the function
         # self.pos += self.vel * self.game.dt # d = v * t
         self.hit_rect.centerx = self.pos.x

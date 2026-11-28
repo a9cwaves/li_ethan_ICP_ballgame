@@ -42,6 +42,9 @@ class Game: #initialize class Game
         self.score = 0
         self.level = 1 #starting at levl1
         self.transitioning = False #whether if player is switching floors or not
+        self.time_left = 120 #countdown duration
+        self.game_over = False
+
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -135,8 +138,20 @@ class Game: #initialize class Game
         self.screen.blit(text_surface, text_rect)
 
     def update(self):
-        self.all_sprites.update()
+        # self.all_sprites.update()
         self.camera.update(self.player) #make it stay centered on the player
+        if self.game_over:
+            return
+
+        self.time_left -= self.dt
+        if self.time_left <= 0:
+            self.time_left = 0
+            self.game_over = True
+            return
+
+        self.all_sprites.update()
+        self.camera.update(self.player)
+        
         #respawns the mob once there are no mobs left
         # if len(self.all_mobs) < 1:
         #     print("no more mobs")
@@ -151,6 +166,15 @@ class Game: #initialize class Game
             #used chatgpt to help me solve the issue, the previous line would not work, had to use blit
             self.screen.blit(sprite.image, self.camera.apply(sprite)) #draws each sprite in the screen based on camera (first parameter is image, second is position)
         self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
+        self.draw_text(f"Time: {int(self.time_left)}",24,WHITE,WIDTH - 80,10)
+
+        if self.game_over:
+            overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
+            overlay.fill((0, 0, 0, 170))
+            self.screen.blit(overlay, (0, 0))
+
+            self.draw_text("THE TRAIN HAS DEPARTED",48,WHITE,WIDTH // 2,HEIGHT // 2)
+        
         # self.draw_text(f"Coins: " + str(self.player.coins), 24, WHITE, WIDTH/2, HEIGHT/7 + 10)
         # self.draw_text(f"Score: " + str(self.score), 24, WHITE, WIDTH/2, HEIGHT/4 + 40)
         # self.draw_text(f"High Score: " + str(self.high_score), 24, WHITE, WIDTH/2, HEIGHT/12)
