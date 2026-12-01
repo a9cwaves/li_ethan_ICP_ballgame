@@ -175,6 +175,16 @@ class Game: #initialize class Game
             #adjust position of sprite the pos in the game world using the camera offset
             #used chatgpt to help me solve the issue, the previous line would not work, had to use blit
             self.screen.blit(sprite.image, self.camera.apply(sprite)) #draws each sprite in the screen based on camera (first parameter is image, second is position)
+        #adding darkness to the screen with light around the player
+        darkness = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA) #layer over the screen
+        darkness.fill((0, 0, 0, 220)) #fills layer with transparent black color
+
+        player_screen = self.camera.apply(self.player) #(x,y) of players top left pos
+        #calculates the center of the player on the screen
+        light_center = (player_screen[0] + self.player.rect.width // 2, player_screen[1] + self.player.rect.height // 2,)
+        pg.draw.circle(darkness, (0, 0, 0, 0), light_center, 80) #visible area/transparent circle on center of player
+        self.screen.blit(darkness, (0, 0)) #draws darkness
+
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
         self.draw_text(f"Keys: {self.key_count}", 24, WHITE, 60, HEIGHT - 40)
