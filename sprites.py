@@ -184,7 +184,35 @@ class Player(Sprite):
             self.jumping = False #reset jumping status after landing
         self.rect.center = self.hit_rect.center
         
+class ElectricPanel(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_panels
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.power_id = (game.level, x, y)
+        #if player returns to level keep the status the same
+        self.powered = self.power_id in game.powered_panels
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        self.draw_panel()
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x * TILESIZE, y * TILESIZE)
 
+    def draw_panel(self):
+        # Clear the old image before drawing the panel again.
+        self.image.fill((0, 0, 0, 0))
+        pg.draw.rect(self.image, (55, 60, 68), (5, 4, 22, 24))
+        pg.draw.rect(self.image, (160, 170, 180), (5, 4, 22, 24), 2)
+        #red - off, green - on
+        if self.powered:
+            light_color = (40, 220, 90)
+        else:
+            light_color = (230, 60, 45)
+        pg.draw.circle(self.image, light_color, (16, 10), 3)
+
+    def turn_on(self):
+        self.powered = True
+        self.draw_panel() #as green light
+        
 class Wall(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_walls

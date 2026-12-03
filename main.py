@@ -45,6 +45,10 @@ class Game: #initialize class Game
         self.time_left = 120 #countdown duration
         self.game_over = False
         self.key_count = 0
+        #electrical panel
+        #memory of which have been turned on, used chatgpt for help with this
+        self.powered_panels = set()
+        self.e_needs_release = False #prevents holding E from activating panels multiple times
 
 
     def load_data(self,map):
@@ -90,6 +94,7 @@ class Game: #initialize class Game
         self.all_particles = pg.sprite.Group()
         self.all_keys = pg.sprite.Group()
         self.all_doors = pg.sprite.Group()
+        self.all_panels = pg.sprite.Group()
 
         for row, tiles in enumerate(self.map.data): #look into level 1 text
             for col, tile, in enumerate(tiles): #check each of the tiles
@@ -115,6 +120,8 @@ class Game: #initialize class Game
                     Key(self,col,row)
                 if tile == "D":
                     Door(self, col, row)
+                if tile == "E":
+                    ElectricPanel(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -137,6 +144,13 @@ class Game: #initialize class Game
                 if self.playing:
                     self.playing = False
                 self.running = False
+            # Allow E to be used again after the player releases it.
+            if event.type == pg.KEYUP and event.key == pg.K_e: #allow E to be used again after released
+                self.e_needs_release = False
+            if event.type == pg.KEYDOWN and event.key == pg.K_e: #activate panel once when E is pressed
+                if not self.e_needs_release:
+                    self.e_needs_release = True
+                    self.activate_nearby_panel()
 
     def draw_text(self,text,size,color,x,y):
         font_name = pg.font.match_font('arial') #assigns arial font to font_name
@@ -167,6 +181,15 @@ class Game: #initialize class Game
         #     print("no more mobs")
         #     self.mob = Mob(self,0,0)
 
+    def activate_nearby_panel(self):
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+        for panel in self.all_panels: #in current level
+            #activate first unpowered panel within range
+            if not panel.powered and nearby_area.colliderect(panel.rect):
+                panel.turn_on()
+                #save ID panel so it stays after changing
+                self.powered_panels.add(panel.power_id)
+                return
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -177,7 +200,7 @@ class Game: #initialize class Game
             self.screen.blit(sprite.image, self.camera.apply(sprite)) #draws each sprite in the screen based on camera (first parameter is image, second is position)
         #adding darkness to the screen with light around the player
         darkness = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA) #layer over the screen
-        darkness.fill((0, 0, 0, 220)) #fills layer with transparent black color
+        darkness.fill((0, 0, 0, 200)) #fills layer with transparent black color
 
         player_screen = self.camera.apply(self.player) #(x,y) of players top left pos
         #calculates the center of the player on the screen
