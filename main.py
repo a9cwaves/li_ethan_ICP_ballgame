@@ -206,7 +206,25 @@ class Game: #initialize class Game
         #calculates the center of the player on the screen
         light_center = (player_screen[0] + self.player.rect.width // 2, player_screen[1] + self.player.rect.height // 2,)
         pg.draw.circle(darkness, (0, 0, 0, 0), light_center, 80) #visible area/transparent circle on center of player
-        self.screen.blit(darkness, (0, 0)) #draws darkness
+
+        for panel in self.all_panels:
+            if panel.powered:
+                panel_screen = self.camera.apply(panel) #convert the world pos to screen pos so we can use
+                panel_center = (panel_screen[0] + TILESIZE // 2, panel_screen[1] + TILESIZE // 2) #find center of the panel on screen
+                pg.draw.circle(darkness, (0, 0, 0, 0), panel_center, 550) #transparente circle to show lit area
+        
+        self.screen.blit(darkness, (0, 0)) #apply darkness
+
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand player's rect to find nearby panels
+        for panel in self.all_panels:
+            if not panel.powered and nearby_area.colliderect(panel.rect):
+                panel_screen = self.camera.apply(panel)
+                #used chat gpt for the text that pops up once in range
+                prompt = pg.font.Font(None, 20).render("Press E to activate electricity", True, WHITE) #prompt text for instructions
+                prompt_rect = prompt.get_rect(midbottom=(panel_screen[0] + TILESIZE // 2, panel_screen[1] - 4))
+                background = prompt_rect.inflate(12, 8) #behind the prompt so its easier to read
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect) #draw prompt
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
