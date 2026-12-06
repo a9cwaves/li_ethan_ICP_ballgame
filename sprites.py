@@ -212,7 +212,46 @@ class ElectricPanel(Sprite):
     def turn_on(self):
         self.powered = True
         self.draw_panel() #as green light
+
+class FareGate(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_walls, game.all_fare_gates #also acts as a wall
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.opened = False
+        self.swipe_time = 0
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        self.draw_gate()
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x * TILESIZE, y * TILESIZE)
+    def draw_gate(self):
+        self.image.fill((0, 0, 0, 0))
+        pg.draw.rect(self.image, (65, 70, 78), (2, 3, 8, 26))
+        pg.draw.rect(self.image, (175, 180, 185), (3, 4, 6, 24), 1)
+        pg.draw.rect(self.image, (50, 55, 62), (22, 8, 8, 16))
+        pg.draw.circle(self.image, (70, 230, 100) if self.opened else (240, 55, 45), (6, 8), 2)
+        if self.opened: #different frames when status is different
+            pg.draw.line(self.image, (70, 230, 100), (10, 16), (23, 8), 4)
+        else:
+            pg.draw.line(self.image, (220, 220, 210), (10, 16), (23, 16), 4)
+    def open_gate(self):
+        self.opened = True
+        self.game.all_walls.remove(self)
+        self.draw_gate()
         
+class TicketMachine(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_ticket_machines
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        pg.draw.rect(self.image, (55, 65, 75), (5, 2, 22, 29))
+        pg.draw.rect(self.image, (180, 210, 220), (8, 5, 16, 9))
+        pg.draw.rect(self.image, (25, 35, 40), (8, 17, 16, 3))
+        pg.draw.rect(self.image, (230, 190, 70), (12, 23, 8, 5))
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x * TILESIZE, y * TILESIZE)
+
 class Wall(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_walls

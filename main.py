@@ -17,8 +17,11 @@ aim in fps
 
 Output: graphics - things are drawn, sound: jump, power up, footsteps, haptics,
 
-GOALS: turn on the power of the station, buy the tickets, find food, find the right entrance, go down to the train,
-enter train before time runs out
+GOALS: 
+turn on all the electrical panels of the station, buy the tickets, find food/snack, 
+find the lost phone and return to lost and found, turn on departure board to see which platform train uses,
+find the right entrance, go down to the train, enter train before time runs out
+if i have time I can add a station map
 
 RULES: Player fails if they do not enter train before timer runs out, cannot go out of map, must complete all missions before entering
 
@@ -49,6 +52,7 @@ class Game: #initialize class Game
         #memory of which have been turned on, used chatgpt for help with this
         self.powered_panels = set()
         self.e_needs_release = False #prevents holding E from activating panels multiple times
+        self.tickets = 0
 
 
     def load_data(self,map):
@@ -95,6 +99,8 @@ class Game: #initialize class Game
         self.all_keys = pg.sprite.Group()
         self.all_doors = pg.sprite.Group()
         self.all_panels = pg.sprite.Group()
+        self.all_fare_gates = pg.sprite.Group()
+        self.all_ticket_machines = pg.sprite.Group()
 
         for row, tiles in enumerate(self.map.data): #look into level 1 text
             for col, tile, in enumerate(tiles): #check each of the tiles
@@ -122,6 +128,10 @@ class Game: #initialize class Game
                     Door(self, col, row)
                 if tile == "E":
                     ElectricPanel(self, col, row)
+                if tile == "2":
+                    FareGate(self, col, row)
+                if tile == "T":
+                    TicketMachine(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -150,7 +160,9 @@ class Game: #initialize class Game
             if event.type == pg.KEYDOWN and event.key == pg.K_e: #activate panel once when E is pressed
                 if not self.e_needs_release:
                     self.e_needs_release = True
-                    self.activate_nearby_panel()
+                    if not self.buy_ticket_nearby(): #ticket machines is priority > panel
+                        self.activate_nearby_panel()
+            
 
     def draw_text(self,text,size,color,x,y):
         font_name = pg.font.match_font('arial') #assigns arial font to font_name
@@ -174,6 +186,7 @@ class Game: #initialize class Game
 
         #update sprites and camera
         self.all_sprites.update()
+        self.update_gate_swipes()
         self.camera.update(self.player)
         
         #respawns the mob once there are no mobs left
@@ -190,6 +203,29 @@ class Game: #initialize class Game
                 #save ID panel so it stays after changing
                 self.powered_panels.add(panel.power_id)
                 return
+    def buy_ticket_nearby(self):
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #interaction range for player
+        for machine in self.all_ticket_machines:
+            if nearby_area.colliderect(machine.rect): #if close enough
+                self.tickets += 1
+                self.pickup_snd.play()
+                return True #tell the handler that the ticket was bought
+        return False #no machine was in range, so no ticket was bought
+    def update_gate_swipes(self):
+        keys = pg.key.get_pressed()
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+        for gate in self.all_fare_gates:
+            if gate.opened: #skip ones already open
+                continue
+            if nearby_area.colliderect(gate.rect) and keys[pg.K_e] and self.tickets > 0: #requirements
+                gate.swipe_time += self.dt#add the time since the previous frame to the swipe progress
+                if gate.swipe_time >= 1:
+                    gate.open_gate()
+                    self.tickets -= 1
+                    gate.swipe_time = 0 #reset
+            else: #restart swipe if E is released, player walks away, or has no ticket
+                gate.swipe_time = 0
+
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -214,8 +250,29 @@ class Game: #initialize class Game
                 pg.draw.circle(darkness, (0, 0, 0, 0), panel_center, 550) #transparente circle to show lit area
         
         self.screen.blit(darkness, (0, 0)) #apply darkness
-
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand player's rect to find nearby panels
+        for machine in self.all_ticket_machines:
+            if nearby_area.colliderect(machine.rect):
+                machine_screen = self.camera.apply(machine) #world pos -> screen pos
+                prompt = pg.font.Font(None, 20).render("Press E to buy ticket", True, WHITE)
+                prompt_rect = prompt.get_rect(midbottom=(machine_screen[0] + TILESIZE // 2, machine_screen[1] - 4)) #position of popup above machine
+                background = prompt_rect.inflate(12, 8) #dark background
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect) #draw prompt
+
+        for gate in self.all_fare_gates:
+            if not gate.opened and nearby_area.colliderect(gate.rect):
+                gate_screen = self.camera.apply(gate)
+                if self.tickets > 0:
+                    message = "Hold E to swipe ticket"
+                else:
+                    message = "Buy a ticket first"
+                prompt = pg.font.Font(None, 20).render(message, True, WHITE) #create popup
+                prompt_rect = prompt.get_rect(midbottom=(gate_screen[0] + TILESIZE // 2, gate_screen[1] - 4)) #position popup
+                background = prompt_rect.inflate(12, 8) 
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect) #draw prompt on to screen
+
         for panel in self.all_panels:
             if not panel.powered and nearby_area.colliderect(panel.rect):
                 panel_screen = self.camera.apply(panel)
@@ -227,6 +284,7 @@ class Game: #initialize class Game
                 self.screen.blit(prompt, prompt_rect) #draw prompt
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
+        self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, 70, HEIGHT - 70)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
         self.draw_text(f"Keys: {self.key_count}", 24, WHITE, 60, HEIGHT - 40)
 
