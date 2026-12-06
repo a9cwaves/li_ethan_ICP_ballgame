@@ -219,6 +219,7 @@ class FareGate(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         self.opened = False
+        self.open_time = 0
         self.swipe_time = 0
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
         self.draw_gate()
@@ -236,7 +237,12 @@ class FareGate(Sprite):
             pg.draw.line(self.image, (220, 220, 210), (10, 16), (23, 16), 4)
     def open_gate(self):
         self.opened = True
+        self.open_time = 0
         self.game.all_walls.remove(self)
+        self.draw_gate()
+    def close_gate(self):
+        self.opened = False
+        self.game.all_walls.add(self)
         self.draw_gate()
         
 class TicketMachine(Sprite):

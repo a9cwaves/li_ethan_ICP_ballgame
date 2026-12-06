@@ -53,6 +53,7 @@ class Game: #initialize class Game
         self.powered_panels = set()
         self.e_needs_release = False #prevents holding E from activating panels multiple times
         self.tickets = 0
+        self.money = 100
 
 
     def load_data(self,map):
@@ -207,16 +208,22 @@ class Game: #initialize class Game
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #interaction range for player
         for machine in self.all_ticket_machines:
             if nearby_area.colliderect(machine.rect): #if close enough
-                self.tickets += 1
-                self.pickup_snd.play()
-                return True #tell the handler that the ticket was bought
+                if self.money >= 5:
+                    self.money -= 5
+                    self.tickets += 1
+                    self.pickup_snd.play()
+                    return True #tell the handler that the ticket was bought
         return False #no machine was in range, so no ticket was bought
+    
     def update_gate_swipes(self):
         keys = pg.key.get_pressed()
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
         for gate in self.all_fare_gates:
-            if gate.opened: #skip ones already open
-                continue
+            if gate.opened: 
+                gate.open_time += self.dt #add frames time to timer
+                if gate.open_time >= 2: # if its been open for more than 2 sec
+                    gate.close_gate()
+                continue #skip if its open
             if nearby_area.colliderect(gate.rect) and keys[pg.K_e] and self.tickets > 0: #requirements
                 gate.swipe_time += self.dt#add the time since the previous frame to the swipe progress
                 if gate.swipe_time >= 1:
@@ -284,9 +291,10 @@ class Game: #initialize class Game
                 self.screen.blit(prompt, prompt_rect) #draw prompt
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
-        self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, 70, HEIGHT - 70)
+        self.draw_text(f"Money: ${self.money}", 24, WHITE, 70, HEIGHT - 40)
+        self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, WIDTH - 70, HEIGHT - 70)
+        self.draw_text(f"Keys: {self.key_count}", 24, WHITE, WIDTH - 70, HEIGHT - 40)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
-        self.draw_text(f"Keys: {self.key_count}", 24, WHITE, 60, HEIGHT - 40)
 
         if self.game_over:
             overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
