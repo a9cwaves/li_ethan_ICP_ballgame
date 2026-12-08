@@ -122,7 +122,7 @@ class Player(Sprite):
         #                     self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)]
         
     def update(self):
-        # self.is_jumping()q
+        # self.is_jumping()
         # self.acc = vec(0,0) #gravity
         self.get_keys() #senses when keys are pressed
 
