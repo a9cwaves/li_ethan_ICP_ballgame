@@ -257,7 +257,19 @@ class TicketMachine(Sprite):
         pg.draw.rect(self.image, (230, 190, 70), (12, 23, 8, 5))
         self.rect = self.image.get_rect()
         self.rect.topleft = (x * TILESIZE, y * TILESIZE)
-
+class VendingMachine(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_vending_machines
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        pg.draw.rect(self.image, (45, 55, 70), (4, 2, 24, 29))
+        pg.draw.rect(self.image, (100, 190, 220), (7, 5, 18, 12))
+        pg.draw.rect(self.image, (25, 30, 40), (7, 19, 18, 8))
+        pg.draw.rect(self.image, (210, 190, 90), (12, 22, 8, 4))
+        font = pg.font.Font(None, 18)
+        letter = font.render("V", True, WHITE)
+        self.image.blit(letter, letter.get_rect(center=(16, 11)))
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
 class Wall(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_walls

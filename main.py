@@ -54,7 +54,7 @@ class Game: #initialize class Game
         self.e_needs_release = False #prevents holding E from activating panels multiple times
         self.tickets = 0
         self.money = 100
-
+        self.food_inventory = []
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -102,6 +102,9 @@ class Game: #initialize class Game
         self.all_panels = pg.sprite.Group()
         self.all_fare_gates = pg.sprite.Group()
         self.all_ticket_machines = pg.sprite.Group()
+        self.all_vending_machines = pg.sprite.Group()
+        self.snack_menu_open = False
+        self.snack_bought = ""
 
         for row, tiles in enumerate(self.map.data): #look into level 1 text
             for col, tile, in enumerate(tiles): #check each of the tiles
@@ -133,6 +136,8 @@ class Game: #initialize class Game
                     FareGate(self, col, row)
                 if tile == "T":
                     TicketMachine(self, col, row)
+                if tile == "V":
+                    VendingMachine(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -155,15 +160,22 @@ class Game: #initialize class Game
                 if self.playing:
                     self.playing = False
                 self.running = False
-            # Allow E to be used again after the player releases it.
+            #E key handler
+            # I used ChatGPT to find a way to check whether the key E is pressed and how clicks are registered
             if event.type == pg.KEYUP and event.key == pg.K_e: #allow E to be used again after released
                 self.e_needs_release = False
-            if event.type == pg.KEYDOWN and event.key == pg.K_e: #activate panel once when E is pressed
-                if not self.e_needs_release:
+            if event.type == pg.KEYDOWN and event.key == pg.K_e:
+                if not self.e_needs_release: #the order of what is pressed first if they are nearby
                     self.e_needs_release = True
-                    if not self.buy_ticket_nearby(): #ticket machines is priority > panel
-                        self.activate_nearby_panel()
-            
+                    if not self.open_vending_menu():
+                        if not self.buy_ticket_nearby():
+                            self.activate_nearby_panel()
+            if event.type == pg.MOUSEBUTTONDOWN and self.snack_menu_open: #checks any clicks when the menu is open
+                for snack, (button, price) in self.get_snack_buttons().items(): #check each snack button
+                    if button.collidepoint(event.pos): #if the click landed on the button
+                        self.buy_snack(snack, price)
+            if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE: #check for esc key
+                self.snack_menu_open = False #close menu
 
     def draw_text(self,text,size,color,x,y):
         font_name = pg.font.match_font('arial') #assigns arial font to font_name
@@ -232,6 +244,21 @@ class Game: #initialize class Game
                     gate.swipe_time = 0 #reset
             else: #restart swipe if E is released, player walks away, or has no ticket
                 gate.swipe_time = 0
+    def open_vending_menu(self):
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand hitbox
+        for machine in self.all_vending_machines:
+            if nearby_area.colliderect(machine.rect): 
+                self.snack_menu_open = True #open the menu
+                return True
+        return False #not in range
+    def get_snack_buttons(self):
+        return {"Doritos": (pg.Rect(WIDTH // 2 - 180, HEIGHT // 2 - 20, 110, 50), 4),"Red Bull": (pg.Rect(WIDTH // 2 - 55, HEIGHT // 2 - 20, 110, 50), 6),
+                "Skittles": (pg.Rect(WIDTH // 2 + 70, HEIGHT // 2 - 20, 110, 50), 3)}  #x,y,width,height,price
+    def buy_snack(self, snack, price):
+        if self.money >= price:
+            self.money -= price
+            self.food_inventory.append(snack) #add snack to inventory
+        self.snack_menu_open = False
 
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
@@ -249,6 +276,23 @@ class Game: #initialize class Game
         #calculates the center of the player on the screen
         light_center = (player_screen[0] + self.player.rect.width // 2, player_screen[1] + self.player.rect.height // 2,)
         pg.draw.circle(darkness, (0, 0, 0, 0), light_center, 80) #visible area/transparent circle on center of player
+
+        if self.snack_menu_open:
+            # I used ChatGPT to help build a popup for the vending machine and the rectangles
+            menu = pg.Rect(WIDTH // 2 - 210, HEIGHT // 2 - 100, 420, 200) #the menu box
+            pg.draw.rect(self.screen, (35, 40, 50), menu) #fill box with color
+            pg.draw.rect(self.screen, WHITE, menu, 3) #white border
+            #title for the popup
+            title = pg.font.Font(None, 32).render("Choose a snack", True, WHITE)
+            self.screen.blit(title, title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 60)))
+            for snack, (button, price) in self.get_snack_buttons().items(): #draw each snack button
+                pg.draw.rect(self.screen, (80, 100, 120), button)
+                pg.draw.rect(self.screen, WHITE, button, 2)
+                label = pg.font.Font(None, 22).render(f"{snack} ${price}", True, WHITE) #text for snack and its price
+                self.screen.blit(label, label.get_rect(center=button.center)) #center label on the button
+            #instructions for the user on how to buy it
+            hint = pg.font.Font(None, 20).render("Click a snack | Esc to close", True, WHITE)
+            self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 65)))
 
         for panel in self.all_panels:
             if panel.powered:
@@ -290,11 +334,23 @@ class Game: #initialize class Game
                 pg.draw.rect(self.screen, (25, 25, 30), background)
                 self.screen.blit(prompt, prompt_rect) #draw prompt
 
+        for machine in self.all_vending_machines: #same popup as the others
+            if nearby_area.colliderect(machine.rect):
+                machine_screen = self.camera.apply(machine)
+                prompt = pg.font.Font(None, 20).render("Press E to buy a snack", True, WHITE)
+                prompt_rect = prompt.get_rect(midbottom=(machine_screen[0] + TILESIZE // 2, machine_screen[1] - 4))
+                background = prompt_rect.inflate(12, 8)
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect)
+
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
         self.draw_text(f"Money: ${self.money}", 24, WHITE, 70, HEIGHT - 40)
         self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, WIDTH - 70, HEIGHT - 70)
         self.draw_text(f"Keys: {self.key_count}", 24, WHITE, WIDTH - 70, HEIGHT - 40)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
+        #I used ChatGPT to help find a way to display the inventory with the added snacks
+        food_text = ", ".join(self.food_inventory) if self.food_inventory else "None" #join snack names with comma, if it's empty -> None
+        self.draw_text(f"Food: {food_text}", 20, WHITE, WIDTH // 2, HEIGHT - 40)
 
         if self.game_over:
             overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
