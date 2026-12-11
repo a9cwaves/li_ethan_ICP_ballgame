@@ -125,6 +125,7 @@ class Player(Sprite):
         # self.is_jumping()
         # self.acc = vec(0,0) #gravity
         self.get_keys() #senses when keys are pressed
+        keys = pg.key.get_pressed()
 
         # self.acc.x += self.vel.x * PLAYER_FRIC
         # self.acc.y += self.vel.y * PLAYER_FRIC
@@ -163,9 +164,6 @@ class Player(Sprite):
                 Particle(self.game,key_hits[0].rect.centerx,key_hits[0].rect.centery)            
             self.game.key_count += len(key_hits)
             self.game.pickup_snd.play()
-
-        keys = pg.key.get_pressed()
-
         if keys[pg.K_e] and self.game.key_count > 0:
             nearby_area = self.rect.inflate(24, 24) #the area where the key can be used
             for door in self.game.all_doors:
@@ -174,7 +172,12 @@ class Player(Sprite):
                     self.game.key_count -= 1
                     self.game.dooropen_snd.play()
                     break
-        
+        if not self.game.phone_collected:
+                    phone_hits = pg.sprite.spritecollide(self, self.game.all_lost_phones, True)
+                    if phone_hits:
+                        self.game.phone_collected = True
+                        self.game.pickup_snd.play()
+                        keys = pg.key.get_pressed()
         self.animate() #calls the function
         # self.pos += self.vel * self.game.dt # d = v * t
         self.hit_rect.centerx = self.pos.x
@@ -196,7 +199,6 @@ class ElectricPanel(Sprite):
         self.draw_panel()
         self.rect = self.image.get_rect()
         self.rect.topleft = (x * TILESIZE, y * TILESIZE)
-
     def draw_panel(self):
         # Clear the old image before drawing the panel again.
         self.image.fill((0, 0, 0, 0))
@@ -208,7 +210,6 @@ class ElectricPanel(Sprite):
         else:
             light_color = (230, 60, 45)
         pg.draw.circle(self.image, light_color, (16, 10), 3)
-
     def turn_on(self):
         self.powered = True
         self.draw_panel() #as green light
@@ -269,6 +270,28 @@ class VendingMachine(Sprite):
         font = pg.font.Font(None, 18)
         letter = font.render("V", True, WHITE)
         self.image.blit(letter, letter.get_rect(center=(16, 11)))
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+class LostPhone(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_lost_phones
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+
+        pg.draw.rect(self.image, (35, 45, 65), (10, 4, 12, 24), border_radius=3)
+        pg.draw.rect(self.image, (100, 200, 230), (12, 7, 8, 15))
+        pg.draw.circle(self.image, WHITE, (16, 25), 1)
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+class LostAndFound(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_lost_found
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        pg.draw.rect(self.image, (105, 65, 40), (2, 10, 28, 20))
+        pg.draw.rect(self.image, (180, 135, 75), (2, 8, 28, 5))
+        pg.draw.rect(self.image, WHITE, (8, 14, 16, 8))
+        font = pg.font.Font(None, 12)
+        label = font.render("LOST", True, (30, 30, 30))
+        self.image.blit(label, label.get_rect(center=(16, 18)))
         self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
 class Wall(Sprite):
     def __init__(self, game, x, y):

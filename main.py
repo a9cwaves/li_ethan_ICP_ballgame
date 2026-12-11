@@ -44,22 +44,24 @@ class Game: #initialize class Game
         self.clock = pg.time.Clock()
         self.high_score = 0
         self.score = 0
-        self.level = 1 #starting at levl1
+        self.level = 1 #starting at level1
         self.transitioning = False #whether if player is switching floors or not
         self.time_left = 120 #countdown duration
         self.game_over = False
         self.key_count = 0
         #electrical panel
-        #memory of which have been turned on, used chatgpt for help with this
+        #memory of which have been turned on, used ChatGPT for help with this
         self.powered_panels = set()
         self.e_needs_release = False #prevents holding E from activating panels multiple times
         self.tickets = 0
         self.money = 100
         self.food_inventory = []
+        self.phone_collected = False
+        self.phone_returned = False
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
-        self.game_dir = path.dirname(path.abspath(__file__)) #adjusted using gpt        
+        self.game_dir = path.dirname(path.abspath(__file__)) #adjusted using ChatGPT because I could not debug the issue with my images disappearing       
         self.image_dir = path.join(self.game_dir,'images')
         print(path.join(self.image_dir, "sprite_sheet.png")) #test
         print(path.exists(path.join(self.image_dir, "sprite_sheet.png"))) #debugging test
@@ -108,6 +110,8 @@ class Game: #initialize class Game
         self.all_fare_gates = pg.sprite.Group()
         self.all_ticket_machines = pg.sprite.Group()
         self.all_vending_machines = pg.sprite.Group()
+        self.all_lost_phones = pg.sprite.Group()
+        self.all_lost_found = pg.sprite.Group()
         self.snack_menu_open = False
         self.snack_bought = ""
 
@@ -143,6 +147,10 @@ class Game: #initialize class Game
                     TicketMachine(self, col, row)
                 if tile == "V":
                     VendingMachine(self, col, row)
+                if tile == "L":
+                    LostPhone(self, col, row)
+                if tile == "F":
+                    LostAndFound(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -181,6 +189,8 @@ class Game: #initialize class Game
                         self.buy_snack(snack, price)
             if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE: #check for esc key
                 self.snack_menu_open = False #close menu
+            if event.type == pg.KEYDOWN and event.key == pg.K_q:
+                self.return_phone_nearby()
 
     def draw_text(self,text,size,color,x,y):
         font_name = pg.font.match_font('arial') #assigns arial font to font_name
@@ -232,7 +242,6 @@ class Game: #initialize class Game
                     self.ticketbeep_snd.play()
                     return True #tell the handler that the ticket was bought
         return False #no machine was in range, so no ticket was bought
-    
     def update_gate_swipes(self):
         keys = pg.key.get_pressed()
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
@@ -268,7 +277,15 @@ class Game: #initialize class Game
             pg.time.wait(1300)
             self.food_inventory.append(snack) #add snack to inventory
         self.snack_menu_open = False
-
+    def return_phone_nearby(self):
+        if not self.phone_collected or self.phone_returned:
+            return #stop completely if player hasn't picked up or alr returned it
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+        for counter in self.all_lost_found: #
+            if nearby_area.colliderect(counter.rect):
+                self.phone_returned = True
+                self.pickup_snd.play()
+                return #stop checking for nearby counters  
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -351,6 +368,18 @@ class Game: #initialize class Game
                 background = prompt_rect.inflate(12, 8)
                 pg.draw.rect(self.screen, (25, 25, 30), background)
                 self.screen.blit(prompt, prompt_rect)
+
+        if self.phone_collected and not self.phone_returned: #only under these conditions prompt comes up
+            nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+            for counter in self.all_lost_found:
+                if nearby_area.colliderect(counter.rect):
+                    counter_screen = self.camera.apply(counter) #convert world pos -> screen pos
+                    prompt = pg.font.Font(None, 20).render("Press Q to return phone", True, WHITE)
+                    prompt_rect = prompt.get_rect(midbottom=(counter_screen[0] + TILESIZE // 2, counter_screen[1] - 4))
+                    #draw prompt and a background behind it
+                    background = prompt_rect.inflate(12, 8)
+                    pg.draw.rect(self.screen, (25, 25, 30), background)
+                    self.screen.blit(prompt, prompt_rect)
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
         self.draw_text(f"Money: ${self.money}", 24, WHITE, 70, HEIGHT - 40)
