@@ -6,6 +6,7 @@ from os import path
 from settings import * #imports everything form settings.py
 from sprites import * #imports everything from sprites.py
 from utils import *
+import time
 
 '''
 Input (events): keyboard, mouse, right click, voice, 
@@ -67,6 +68,10 @@ class Game: #initialize class Game
         self.snd_dir = path.join(self.game_dir,'audio')
         self.pickup_snd = pg.mixer.Sound(path.join(self.snd_dir, "pickup.mp3"))
         self.dooropen_snd = pg.mixer.Sound(path.join(self.snd_dir, "dooropen.mp3"))
+        self.panelswitch_snd = pg.mixer.Sound(path.join(self.snd_dir, "panel_switch.mp3"))
+        self.farebeep_snd = pg.mixer.Sound(path.join(self.snd_dir, "farebeep.mp3"))
+        self.ticketbeep_snd = pg.mixer.Sound(path.join(self.snd_dir, "ticketbeep.mp3"))
+        self.vendingmachine_snd = pg.mixer.Sound(path.join(self.snd_dir, "vendingmachine.mp3"))
 
         self.map = Map(path.join(self.game_dir, map))
 
@@ -213,6 +218,7 @@ class Game: #initialize class Game
             #activate first unpowered panel within range
             if not panel.powered and nearby_area.colliderect(panel.rect):
                 panel.turn_on()
+                self.panelswitch_snd.play()
                 #save ID panel so it stays after changing
                 self.powered_panels.add(panel.power_id)
                 return
@@ -223,7 +229,7 @@ class Game: #initialize class Game
                 if self.money >= 5:
                     self.money -= 5
                     self.tickets += 1
-                    self.pickup_snd.play()
+                    self.ticketbeep_snd.play()
                     return True #tell the handler that the ticket was bought
         return False #no machine was in range, so no ticket was bought
     
@@ -240,6 +246,7 @@ class Game: #initialize class Game
                 gate.swipe_time += self.dt#add the time since the previous frame to the swipe progress
                 if gate.swipe_time >= 1:
                     gate.open_gate()
+                    self.farebeep_snd.play()
                     self.tickets -= 1
                     gate.swipe_time = 0 #reset
             else: #restart swipe if E is released, player walks away, or has no ticket
@@ -257,6 +264,8 @@ class Game: #initialize class Game
     def buy_snack(self, snack, price):
         if self.money >= price:
             self.money -= price
+            self.vendingmachine_snd.play()
+            pg.time.wait(1300)
             self.food_inventory.append(snack) #add snack to inventory
         self.snack_menu_open = False
 
