@@ -154,7 +154,7 @@ class Player(Sprite):
         #if player is on a stair and a transition hasn't started
         if stair and not self.game.transitioning: #prevents player from repeated switches when the player is still on stair
             self.game.transitioning = True #transition started
-            self.game.change_level(stair.target_level) #switches to the other level
+            self.game.change_level(stair.target_level, stair) #switches to the other level
         elif not stair: #no longer touching stair
             self.game.transitioning = False #don't transition
 
@@ -172,11 +172,15 @@ class Player(Sprite):
                     self.game.key_count -= 1
                     self.game.dooropen_snd.play()
                     break
+        package_hits = pg.sprite.spritecollide(self, self.game.all_packages, True)
+        if package_hits:
+            self.game.has_package = True
+            self.game.mc_snd.play()
         if not self.game.phone_collected:
                     phone_hits = pg.sprite.spritecollide(self, self.game.all_lost_phones, True)
                     if phone_hits:
                         self.game.phone_collected = True
-                        self.game.pickup_snd.play()
+                        self.game.mc_snd.play()
                         keys = pg.key.get_pressed()
         self.animate() #calls the function
         # self.pos += self.vel * self.game.dt # d = v * t
@@ -292,6 +296,65 @@ class LostAndFound(Sprite):
         font = pg.font.Font(None, 12)
         label = font.render("LOST", True, (30, 30, 30))
         self.image.blit(label, label.get_rect(center=(16, 18)))
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+class Train(Sprite): #I used ChatGPT to help design the trains
+    def __init__(self, game):
+        self.groups = game.all_sprites, game.all_trains
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        car_height = TILESIZE * 6
+        car_count = 4
+        train_height = car_height * car_count
+        self.image = pg.Surface((TILESIZE * 4, train_height), pg.SRCALPHA)
+        for car in range(car_count):
+            car_y = car * car_height
+            #rounded body of this cart
+            pg.draw.rect(self.image, (55, 125, 175), (4, car_y + 4, TILESIZE * 4 - 8, car_height - 8), border_radius=12)
+            #thin yellow stripe along both sides
+            pg.draw.rect(self.image, (235, 190, 55), (7, car_y + 12, 4, car_height - 24))
+            pg.draw.rect(self.image, (235, 190, 55), (TILESIZE * 4 - 11, car_y + 12, 4, car_height - 24))
+            #narrow windows along the sides
+            pg.draw.rect(self.image, (25, 45, 60), (15, car_y + 25, 12, car_height - 50), border_radius=5)
+            pg.draw.rect(self.image, (25, 45, 60), (TILESIZE * 4 - 27, car_y + 25, 12, car_height - 50), border_radius=5)
+            #doors
+            pg.draw.rect(self.image, (175, 205, 215), (48, car_y + 65, 32, 55), border_radius=4)
+            pg.draw.line(self.image, (45, 65, 75), (64, car_y + 65), (64, car_y + 120), 2)
+            #connector between carts
+            if car < car_count - 1:
+                pg.draw.rect(self.image, (25, 30, 35), (8, car_y + car_height - 4, TILESIZE * 4 - 16, 8))
+        #headlights on the front cart
+        pg.draw.circle(self.image, (255, 240, 150), (35, train_height - 14), 5)
+        pg.draw.circle(self.image, (255, 240, 150), (93, train_height - 14), 5)
+        self.rect = self.image.get_rect()
+        self.rect.centerx = 26 * TILESIZE
+        self.rect.y = -self.rect.height
+        self.target_y = self.game.map.height // 2 - self.rect.height // 2
+        self.arrived = False
+    def update(self):
+        if not self.arrived: #move train until reaches platform
+            self.rect.y += 100 * self.game.dt #move down 
+            if self.rect.y >= self.target_y: #ending point
+                self.rect.y = self.target_y #stop
+                self.arrived = True #allow plyaer to eneter
+class Track(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_walls
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image.fill((45, 45, 50))
+        pg.draw.line(self.image, (0, 0, 0), (8, 0), (8, TILESIZE), 3)
+        pg.draw.line(self.image, (0, 0, 0), (24, 0), (24, TILESIZE), 3)
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+class Package(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_packages
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        pg.draw.rect(self.image, (155, 95, 45), (4, 7, 24, 20), border_radius=3)
+        pg.draw.rect(self.image, (230, 60, 55), (14, 7, 5, 20))
+        pg.draw.rect(self.image, (230, 60, 55), (4, 15, 24, 4))
+        pg.draw.rect(self.image, (240, 235, 210), (19, 9, 7, 6))
+        pg.draw.line(self.image, (70, 45, 30), (6, 28), (26, 28), 2)
         self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
 class Wall(Sprite):
     def __init__(self, game, x, y):

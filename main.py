@@ -58,6 +58,10 @@ class Game: #initialize class Game
         self.food_inventory = []
         self.phone_collected = False
         self.phone_returned = False
+        self.has_package = False
+        self.won = False
+        self.ending = False
+        self.ending_timer = 0
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -74,6 +78,8 @@ class Game: #initialize class Game
         self.farebeep_snd = pg.mixer.Sound(path.join(self.snd_dir, "farebeep.mp3"))
         self.ticketbeep_snd = pg.mixer.Sound(path.join(self.snd_dir, "ticketbeep.mp3"))
         self.vendingmachine_snd = pg.mixer.Sound(path.join(self.snd_dir, "vendingmachine.mp3"))
+        self.mc_snd = pg.mixer.Sound(path.join(self.snd_dir, "mcsound.mp3"))
+        self.place_snd = pg.mixer.Sound(path.join(self.snd_dir, "place.mp3"))
 
         self.map = Map(path.join(self.game_dir, map))
 
@@ -112,6 +118,8 @@ class Game: #initialize class Game
         self.all_vending_machines = pg.sprite.Group()
         self.all_lost_phones = pg.sprite.Group()
         self.all_lost_found = pg.sprite.Group()
+        self.all_trains = pg.sprite.Group()
+        self.all_packages = pg.sprite.Group()
         self.snack_menu_open = False
         self.snack_bought = ""
 
@@ -151,10 +159,16 @@ class Game: #initialize class Game
                     LostPhone(self, col, row)
                 if tile == "F":
                     LostAndFound(self, col, row)
+                if tile == "4":
+                    Track(self, col, row)
+                if tile == "Q":
+                    Package(self, col, row)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
                     self.player = Player(self,col,row)
+        if self.level == 2:
+            Train(self)
 
     def run(self):
         self.playing = True
@@ -181,8 +195,9 @@ class Game: #initialize class Game
                 if not self.e_needs_release: #the order of what is pressed first if they are nearby
                     self.e_needs_release = True
                     if not self.open_vending_menu():
-                        if not self.buy_ticket_nearby():
-                            self.activate_nearby_panel()
+                        if not self.enter_train_nearby():
+                            if not self.buy_ticket_nearby():
+                                self.activate_nearby_panel()
             if event.type == pg.MOUSEBUTTONDOWN and self.snack_menu_open: #checks any clicks when the menu is open
                 for snack, (button, price) in self.get_snack_buttons().items(): #check each snack button
                     if button.collidepoint(event.pos): #if the click landed on the button
@@ -203,6 +218,29 @@ class Game: #initialize class Game
     def update(self):
         # self.all_sprites.update()
         self.camera.update(self.player) #make it stay centered on the player
+        if self.ending:
+            self.ending_timer += self.dt
+            train = next(iter(self.all_trains), None)
+            if train:
+                if self.ending_timer < 1:
+                    #move player toward the center of the train for one second
+                    target_x = train.rect.centerx
+                    target_y = train.rect.centery
+                    self.player.pos.x += (target_x - self.player.pos.x) * self.dt * 4
+                    self.player.pos.y += (target_y - self.player.pos.y) * self.dt * 4
+                else:
+                    #after going in, move player and train away at the same time
+                    self.player.pos.y += 100 * self.dt
+                    train.rect.y += 100 * self.dt
+                #meep the player's collision and rectangles at its new position
+                self.player.hit_rect.center = self.player.pos
+                self.player.rect.center = self.player.hit_rect.center
+            if self.ending_timer >= 3:
+                self.won = True
+                self.game_over = True
+                self.ending = False
+            self.camera.update(self.player)
+            return
         if self.game_over:
             return #stops the method from running because its over
 
@@ -284,8 +322,17 @@ class Game: #initialize class Game
         for counter in self.all_lost_found: #
             if nearby_area.colliderect(counter.rect):
                 self.phone_returned = True
-                self.pickup_snd.play()
+                self.place_snd.play()
                 return #stop checking for nearby counters  
+    def enter_train_nearby(self):
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+        for train in self.all_trains:
+            if train.arrived and nearby_area.colliderect(train.rect):
+                if self.has_package:
+                    self.ending = True
+                    self.ending_timer = 0
+                return True
+        return False
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -328,6 +375,18 @@ class Game: #initialize class Game
         
         self.screen.blit(darkness, (0, 0)) #apply darkness
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand player's rect to find nearby panels
+        for door in self.all_doors:
+            if nearby_area.colliderect(door.rect):
+                door_screen = self.camera.apply(door)
+                if self.key_count > 0:
+                    message = "Press E to open door"
+                else:
+                    message = "You need a key"
+                prompt = pg.font.Font(None, 20).render(message, True, WHITE)
+                prompt_rect = prompt.get_rect(midbottom=(door_screen[0] + TILESIZE // 2, door_screen[1] - 4))
+                background = prompt_rect.inflate(12, 8)
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect)
         for machine in self.all_ticket_machines:
             if nearby_area.colliderect(machine.rect):
                 machine_screen = self.camera.apply(machine) #world pos -> screen pos
@@ -380,9 +439,23 @@ class Game: #initialize class Game
                     background = prompt_rect.inflate(12, 8)
                     pg.draw.rect(self.screen, (25, 25, 30), background)
                     self.screen.blit(prompt, prompt_rect)
+        for train in self.all_trains:
+            if train.arrived:
+                nearby_area = self.player.rect.inflate(TILESIZE * 3, TILESIZE * 3)
+                if train.arrived and nearby_area.colliderect(train.rect):
+                    train_screen = self.camera.apply(train)
+                    if self.has_package:
+                        message = "Press E to board with package"
+                    else:
+                        message = "Find the package before boarding"
+                    prompt = pg.font.Font(None, 20).render(message, True, WHITE)
+                    prompt_rect = prompt.get_rect(midbottom=(train_screen[0] + train.rect.width // 2, train_screen[1] + TILESIZE * 12 - 4))
+                    background = prompt_rect.inflate(12, 8)
+                    pg.draw.rect(self.screen, (25, 25, 30), background)
+                    self.screen.blit(prompt, prompt_rect)
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
-        self.draw_text(f"Money: ${self.money}", 24, WHITE, 70, HEIGHT - 40)
+        self.draw_text(f"Money: ${self.money}", 30, (255, 220, 70), 90, HEIGHT - 45)
         self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, WIDTH - 70, HEIGHT - 70)
         self.draw_text(f"Keys: {self.key_count}", 24, WHITE, WIDTH - 70, HEIGHT - 40)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
@@ -394,18 +467,44 @@ class Game: #initialize class Game
             overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
             overlay.fill((0, 0, 0, 170)) #gray transparent background
             self.screen.blit(overlay, (0, 0))
-            self.draw_text("THE TRAIN HAS DEPARTED",48,WHITE,WIDTH // 2,HEIGHT // 2)
+            if self.won:
+                self.draw_text("YOU CAUGHT THE TRAIN!", 48, WHITE, WIDTH // 2, HEIGHT // 2)
+            else:
+                self.draw_text("THE TRAIN HAS DEPARTED", 48, WHITE, WIDTH // 2, HEIGHT // 2)
         
         # self.draw_text(f"Coins: " + str(self.player.coins), 24, WHITE, WIDTH/2, HEIGHT/7 + 10)
         # self.draw_text(f"Score: " + str(self.score), 24, WHITE, WIDTH/2, HEIGHT/4 + 40)
         # self.draw_text(f"High Score: " + str(self.high_score), 24, WHITE, WIDTH/2, HEIGHT/12)
         pg.display.flip()
 
-    def change_level(self,level): #changes between level1 and level2
-        if level == self.level: #checks if game is already on that level
-            return #stop
-        self.level = level #assigns the new level -> used in new function to load the level
-        self.new()
+    def change_level(self, level, old_stair): #I used ChatGPT to solve the issue with placing the player in a different spot then the starting position
+        old_level = self.level  #remember which level the player is leaving
+        self.level = level
+        self.new()  #load the destination level;  initially places the player at P
+        #find a destination stair that leads back to the level we just left
+        matching_stairs = [stair for stair in self.all_stairs if stair.target_level == old_level]
+        if matching_stairs:
+            #choose the matching stair closest to the stair the player used
+            destination_stair = min(matching_stairs,key=lambda stair: abs(stair.rect.centerx - old_stair.rect.centerx)+ abs(stair.rect.centery - old_stair.rect.centery))
+            #place the player one tile above that stair
+            # Check the tiles beside the stair, starting above it
+            spawn_positions = [
+                (destination_stair.rect.centerx, destination_stair.rect.top - TILESIZE // 2),
+                (destination_stair.rect.centerx, destination_stair.rect.bottom + TILESIZE // 2),
+                (destination_stair.rect.left - TILESIZE // 2, destination_stair.rect.centery),
+                (destination_stair.rect.right + TILESIZE // 2, destination_stair.rect.centery)
+            ]
+            for spawn_x, spawn_y in spawn_positions:
+                test_rect = self.player.hit_rect.copy() #copy players hitbox
+                test_rect.center = (spawn_x, spawn_y) #move copy to possible spawn spot
+                #use the first position that doesn't overlap a wall
+                if not any(test_rect.colliderect(wall.rect) for wall in self.all_walls):
+                    self.player.pos.x = spawn_x
+                    self.player.pos.y = spawn_y
+                    self.player.hit_rect.center = self.player.pos
+                    self.player.rect.center = self.player.hit_rect.center
+                    break
+        self.transitioning = True
 
 if __name__ == "__main__":
     g = Game()
