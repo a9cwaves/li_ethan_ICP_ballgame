@@ -333,7 +333,7 @@ class Game: #initialize class Game
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
         for train in self.all_trains:
             if train.arrived and nearby_area.colliderect(train.rect):
-                if self.has_package:
+                if self.objectives_complete():
                     self.ending = True
                     self.ending_timer = 0
                 return True
@@ -390,10 +390,11 @@ class Game: #initialize class Game
                 title = title_font.render("How to Play", True, WHITE)
                 self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 100)))
                 instructions = [
-                    "Move with WASD or the arrow keys.",
-                    "Press E to use nearby objects and gates.",
-                    "Collect the package and bring it to the train.",
-                    "Reach the train before the timer runs out."
+                    "Move with WASD or the arrow keys",
+                    "Press E to use nearby objects and gates",
+                    "Complete all quests displayed in top right to board the train",
+                    "Reach the train before the timer runs out",
+                    "PAY ATTENTION TO YOUR MONEY AND KEYS"
                 ]
                 #draw each instruction on its own line
                 for i, line in enumerate(instructions):
@@ -422,6 +423,12 @@ class Game: #initialize class Game
             self.screen.blit(text, text.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
             pg.display.flip()
             pg.time.wait(1000)
+    def objectives_complete(self): #objective check
+        panels_done = len(self.powered_panels) >= self.total_panels
+        phone_done = self.phone_returned
+        snack_done = len(self.food_inventory) > 0
+        package_done = self.has_package
+        return panels_done and phone_done and snack_done and package_done #will return True once all is completed
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -534,9 +541,9 @@ class Game: #initialize class Game
                 if train.arrived and nearby_area.colliderect(train.rect):
                     train_screen = self.camera.apply(train)
                     if self.has_package:
-                        message = "Press E to board with package"
+                        message = "Press E to board the train"
                     else:
-                        message = "Find the package before boarding"
+                        message = "Complete all quests to board"
                     prompt = pg.font.Font(None, 20).render(message, True, WHITE)
                     prompt_rect = prompt.get_rect(midbottom=(train_screen[0] + train.rect.width // 2, train_screen[1] + TILESIZE * 12 - 4))
                     background = prompt_rect.inflate(12, 8)
@@ -551,6 +558,27 @@ class Game: #initialize class Game
         #I used ChatGPT to help find a way to display the inventory with the added snacks
         food_text = ", ".join(self.food_inventory) if self.food_inventory else "None" #join snack names with comma, if it's empty -> None
         self.draw_text(f"Food: {food_text}", 20, WHITE, WIDTH // 2, HEIGHT - 40)
+
+        objectives = [
+            ("Activate all panels", len(self.powered_panels) >= self.total_panels),
+            ("Find and collect the phone", self.phone_collected),
+            ("Return phone to lost and found", self.phone_returned),
+            ("Get a snack", len(self.food_inventory) > 0),
+            ("Pick up the package", self.has_package)
+        ]
+
+        #draw the black objective panel in the top-right corner
+        panel_rect = pg.Rect(WIDTH - 300, 10, 290, 158)
+        pg.draw.rect(self.screen, BLACK, panel_rect)
+        pg.draw.rect(self.screen, WHITE, panel_rect, 2)
+        font = pg.font.Font(None, 24)
+        title = font.render("OBJECTIVES", True, WHITE)
+        self.screen.blit(title, (panel_rect.x + 10, panel_rect.y + 8))
+        #draw each objective, using green when it is complete
+        for i, (objective, completed) in enumerate(objectives):
+            color = GREEN if completed else WHITE
+            text = font.render(objective, True, color)
+            self.screen.blit(text, (panel_rect.x + 10, panel_rect.y + 35 + i * 23))
 
         if self.game_over:
             overlay = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
