@@ -270,7 +270,7 @@ class VendingMachine(Sprite):
         pg.draw.rect(self.image, (45, 55, 70), (4, 2, 24, 29))
         pg.draw.rect(self.image, (100, 190, 220), (7, 5, 18, 12))
         pg.draw.rect(self.image, (25, 30, 40), (7, 19, 18, 8))
-        pg.draw.rect(self.image, (210, 190, 90), (12, 22, 8, 4))
+        pg.draw.rect(self.image, (220, 40, 40), (12, 22, 8, 4))
         font = pg.font.Font(None, 18)
         letter = font.render("V", True, WHITE)
         self.image.blit(letter, letter.get_rect(center=(16, 11)))

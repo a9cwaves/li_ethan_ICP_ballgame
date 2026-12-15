@@ -38,6 +38,10 @@ class Game: #initialize class Game
         self.screen = pg.display.set_mode((WIDTH, HEIGHT)) #setting the screen size from settings.py
         print("game initialized...")
         self.load_data("level1.txt") #starting level
+        self.total_panels = 0
+        for filename in ["level1.txt", "level2.txt"]:
+            with open(path.join(self.game_dir, filename), "r") as map_file:
+                self.total_panels += sum(line.count("E") for line in map_file)
         pg.display.set_caption(TITLE) #title of window
         self.running = True
         self.playing = True
@@ -62,6 +66,7 @@ class Game: #initialize class Game
         self.won = False
         self.ending = False
         self.ending_timer = 0
+        self.guiding_line = True
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -312,7 +317,7 @@ class Game: #initialize class Game
         if self.money >= price:
             self.money -= price
             self.vendingmachine_snd.play()
-            pg.time.wait(1300)
+            pg.time.wait(2200)
             self.food_inventory.append(snack) #add snack to inventory
         self.snack_menu_open = False
     def return_phone_nearby(self):
@@ -333,6 +338,90 @@ class Game: #initialize class Game
                     self.ending_timer = 0
                 return True
         return False
+    def show_home_screen(self): #used very little help from ChatGPT for the base of this code
+        play_color = (155, 190, 160)
+        how_color = (170, 155, 195) 
+        state = "home"  #current menu page
+        play_button = pg.Rect(WIDTH // 2 - 130, 210, 260, 58)
+        how_button = pg.Rect(WIDTH // 2 - 130, 285, 260, 58)
+        toggle_button = pg.Rect(WIDTH // 2 + 55, 370, 90, 40)
+        back_button = pg.Rect(WIDTH // 2 - 100, 430, 200, 50)
+        while self.running and state != "play":
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    self.running = False
+                #check for clicks on menu buttons
+                if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                    if state == "home":
+                        if play_button.collidepoint(event.pos):
+                            state = "play"
+                        elif how_button.collidepoint(event.pos):
+                            state = "instructions"
+                        elif toggle_button.collidepoint(event.pos):
+                            self.guiding_line = not self.guiding_line
+                    elif state == "instructions" and back_button.collidepoint(event.pos):
+                        state = "home"
+            #draw the menu background and set up fonts
+            self.screen.fill((32, 24, 45))
+            title_font = pg.font.Font(None, 72)
+            button_font = pg.font.Font(None, 36)
+            small_font = pg.font.Font(None, 30)
+            if state == "home":
+                title = title_font.render("One Minute to Metro", True, WHITE)
+                self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 115)))
+                #draw the play button
+                pg.draw.rect(self.screen, play_color, play_button, border_radius=12)
+                play_text = button_font.render("Play", True, WHITE)
+                self.screen.blit(play_text, play_text.get_rect(center=play_button.center))
+                #draw the how to play button
+                pg.draw.rect(self.screen, how_color, how_button, border_radius=12)
+                how_text = button_font.render("How to Play", True, WHITE)
+                self.screen.blit(how_text, how_text.get_rect(center=how_button.center))
+                #draw the guiding line label and toggle
+                guide_text = small_font.render("Guiding Line", True, WHITE)
+                self.screen.blit(guide_text, (WIDTH // 2 - 145, 376))
+                #change the toggle color and knob position based on its setting
+                toggle_color = (45, 170, 100) if self.guiding_line else (100, 100, 110)
+                pg.draw.rect(self.screen, toggle_color, toggle_button, border_radius=20)
+                knob_x = toggle_button.right - 20 if self.guiding_line else toggle_button.left + 20
+                pg.draw.circle(self.screen, WHITE, (knob_x, toggle_button.centery), 15)
+            else:
+                #draw the instructions page
+                title = title_font.render("How to Play", True, WHITE)
+                self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 100)))
+                instructions = [
+                    "Move with WASD or the arrow keys.",
+                    "Press E to use nearby objects and gates.",
+                    "Collect the package and bring it to the train.",
+                    "Reach the train before the timer runs out."
+                ]
+                #draw each instruction on its own line
+                for i, line in enumerate(instructions):
+                    text = small_font.render(line, True, WHITE)
+                    self.screen.blit(text, text.get_rect(center=(WIDTH // 2, 210 + i * 42)))
+                #draw the back button
+                pg.draw.rect(self.screen, (60, 95, 145), back_button, border_radius=10)
+                back_text = button_font.render("Back", True, WHITE)
+                self.screen.blit(back_text, back_text.get_rect(center=back_button.center))
+            if state == "play":
+                break
+            pg.display.flip() #show the completed menu frame
+            self.clock.tick(FPS) #limit how fast the menu redraws
+    def show_countdown(self):
+        font = pg.font.Font(None, 150)
+        for number in ["3", "2", "1"]:
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    self.running = False
+                    return
+            self.draw() #draw the map and sprites underneath
+            darkness = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
+            darkness.fill((40, 40, 40, 170)) #transparent dark gray overlay
+            self.screen.blit(darkness, (0, 0))
+            text = font.render(number, True, WHITE)
+            self.screen.blit(text, text.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
+            pg.display.flip()
+            pg.time.wait(1000)
     def draw(self):
         #order matters: first things are on the bottom because they are the first to be drawn
         #the last lines in this method are drawn on top or last
@@ -418,15 +507,15 @@ class Game: #initialize class Game
                 background = prompt_rect.inflate(12, 8) #behind the prompt so its easier to read
                 pg.draw.rect(self.screen, (25, 25, 30), background)
                 self.screen.blit(prompt, prompt_rect) #draw prompt
-
-        for machine in self.all_vending_machines: #same popup as the others
-            if nearby_area.colliderect(machine.rect):
-                machine_screen = self.camera.apply(machine)
-                prompt = pg.font.Font(None, 20).render("Press E to buy a snack", True, WHITE)
-                prompt_rect = prompt.get_rect(midbottom=(machine_screen[0] + TILESIZE // 2, machine_screen[1] - 4))
-                background = prompt_rect.inflate(12, 8)
-                pg.draw.rect(self.screen, (25, 25, 30), background)
-                self.screen.blit(prompt, prompt_rect)
+        if not self.snack_menu_open:
+            for machine in self.all_vending_machines: #same popup as the others
+                if nearby_area.colliderect(machine.rect):
+                    machine_screen = self.camera.apply(machine)
+                    prompt = pg.font.Font(None, 20).render("Press E to buy a snack", True, WHITE)
+                    prompt_rect = prompt.get_rect(midbottom=(machine_screen[0] + TILESIZE // 2, machine_screen[1] - 4))
+                    background = prompt_rect.inflate(12, 8)
+                    pg.draw.rect(self.screen, (25, 25, 30), background)
+                    self.screen.blit(prompt, prompt_rect)
 
         if self.phone_collected and not self.phone_returned: #only under these conditions prompt comes up
             nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
@@ -479,15 +568,19 @@ class Game: #initialize class Game
 
     def change_level(self, level, old_stair): #I used ChatGPT to solve the issue with placing the player in a different spot then the starting position
         old_level = self.level  #remember which level the player is leaving
+        #find this stair's position among stairs that lead to the destination level
+        source_stairs = [stair for stair in self.all_stairs if stair.target_level == level]
+        stair_index = source_stairs.index(old_stair)
+        #use the stair in the same position on the destination level
         self.level = level
         self.new()  #load the destination level;  initially places the player at P
         #find a destination stair that leads back to the level we just left
         matching_stairs = [stair for stair in self.all_stairs if stair.target_level == old_level]
         if matching_stairs:
             #choose the matching stair closest to the stair the player used
-            destination_stair = min(matching_stairs,key=lambda stair: abs(stair.rect.centerx - old_stair.rect.centerx)+ abs(stair.rect.centery - old_stair.rect.centery))
+            destination_stair = matching_stairs[min(stair_index, len(matching_stairs) - 1)]
             #place the player one tile above that stair
-            # Check the tiles beside the stair, starting above it
+            #check the tiles beside the stair, starting above it
             spawn_positions = [
                 (destination_stair.rect.centerx, destination_stair.rect.top - TILESIZE // 2),
                 (destination_stair.rect.centerx, destination_stair.rect.bottom + TILESIZE // 2),
@@ -508,7 +601,10 @@ class Game: #initialize class Game
 
 if __name__ == "__main__":
     g = Game()
+    g.show_home_screen()
 
 while g.running: #keeps window opening forever
     g.new()
-    g.run()
+    g.show_countdown()
+    if g.running:
+        g.run()
