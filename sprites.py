@@ -150,13 +150,23 @@ class Player(Sprite):
             self.coins  += 1
             self.game.pickup_snd.play() #plays sound
             self.game.score += 1
-        stair = pg.sprite.spritecollideany(self,self.game.all_stairs) #help with chatgpt
-        #if player is on a stair and a transition hasn't started
-        if stair and not self.game.transitioning: #prevents player from repeated switches when the player is still on stair
-            self.game.transitioning = True #transition started
-            self.game.change_level(stair.target_level, stair) #switches to the other level
-        elif not stair: #no longer touching stair
-            self.game.transitioning = False #don't transition
+        stair = pg.sprite.spritecollideany(self, self.game.all_stairs)
+        if stair and not self.game.transitioning: #only start transition once per stair contact
+            if stair.target_level == 2: #check whether it goes down to lvl2
+                if not self.game.board_on:
+                    self.game.stair_message = "Activate the departure board first"
+                elif stair.entrance_number != 2: #only entrance 2 will lead to the train platform
+                    self.game.stair_message = "Use entrance 2"
+                else: 
+                    self.game.transitioning = True 
+                    self.game.change_level(stair.target_level, stair) #load level2
+            else:
+                #let the player return from level 2 to level 1
+                self.game.transitioning = True
+                self.game.change_level(stair.target_level, stair)
+        elif not stair:
+            self.game.transitioning = False #allow another transition next time
+            self.game.stair_message = "" #clear any stair message
 
         key_hits = pg.sprite.spritecollide(self, self.game.all_keys, True)
         if key_hits:
@@ -345,6 +355,37 @@ class Track(Sprite):
         pg.draw.line(self.image, (0, 0, 0), (8, 0), (8, TILESIZE), 3)
         pg.draw.line(self.image, (0, 0, 0), (24, 0), (24, TILESIZE), 3)
         self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+class DepartureBoard(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_departure_boards
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.image = pg.Surface((TILESIZE * 6, TILESIZE * 3), pg.SRCALPHA)
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
+        self.draw_board()
+    def draw_board(self):
+        self.image.fill((0, 0, 0, 0))
+        #board frame and display
+        pg.draw.rect(self.image, (45, 45, 50), (1, 2, TILESIZE * 6 - 2, TILESIZE * 3 - 4))
+        pg.draw.rect(self.image, (15, 20, 25), (7, 8, TILESIZE * 6 - 14, TILESIZE * 3 - 16))
+        font = pg.font.Font(None,30)
+        if self.game.board_on:
+            text = font.render("PLATFORM 2", True, (255, 220, 80))
+        else:
+            text = font.render("BOARD OFF", True, (180, 70, 60))
+        self.image.blit(text, text.get_rect(center=self.image.get_rect().center))
+    def turn_on(self):
+        self.game.board_on = True
+        self.draw_board()
+class EntranceSign(Sprite):
+    def __init__(self, game, x, y, number):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
+        pg.draw.rect(self.image, (35, 35, 40), (2, 2, 28, 28), border_radius=4)
+        text = pg.font.Font(None, 28).render(str(number), True, WHITE)
+        self.image.blit(text, text.get_rect(center=(16, 16)))
+        self.rect = self.image.get_rect(topleft=(x * TILESIZE, y * TILESIZE))
 class Package(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_packages
@@ -396,12 +437,22 @@ class Stair2(Sprite):
             self.y = y*TILESIZE
             self.rect.x = self.x
             self.rect.y = self.y
+class GuideDot(Sprite):
+    def __init__(self, game, col, row):
+        self.groups = game.all_guide_dots
+        Sprite.__init__(self, self.groups)
+        #make a transparent image with a small green circle
+        self.image = pg.Surface((16, 16), pg.SRCALPHA)
+        pg.draw.circle(self.image, (60, 255, 100), (8, 8), 6)
+        #center the dot in its 32-by-32 map tile
+        self.rect = self.image.get_rect(center=(col * TILESIZE + TILESIZE // 2, row * TILESIZE + TILESIZE // 2))
 
 class Stair0(Sprite): #the one on level 1 that goes to level 2
-    def __init__(self, game, x, y):
+    def __init__(self, game, x, y, entrance_number):
             self.groups = game.all_sprites, game.all_stairs
             Sprite.__init__(self, self.groups)
             self.game = game
+            self.entrance_number = entrance_number
             self.target_level = 2 #the level that once touched player will go to
             self.spritesheet = Spritesheet(path.join(self.game.image_dir, "sprite_sheet.png"))
             self.image = pg.Surface((TILESIZE, TILESIZE))
@@ -412,10 +463,11 @@ class Stair0(Sprite): #the one on level 1 that goes to level 2
             self.rect.x = self.x
             self.rect.y = self.y
 class Stair9(Sprite): #the one on level 2 that goes to level 1
-    def __init__(self, game, x, y):
+    def __init__(self, game, x, y, entrance_number):
             self.groups = game.all_sprites, game.all_stairs
             Sprite.__init__(self, self.groups)
             self.game = game
+            self.entrance_number = entrance_number
             self.target_level = 1
             self.spritesheet = Spritesheet(path.join(self.game.image_dir, "sprite_sheet.png"))
             self.image = pg.Surface((TILESIZE, TILESIZE))

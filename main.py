@@ -67,6 +67,8 @@ class Game: #initialize class Game
         self.ending = False
         self.ending_timer = 0
         self.guiding_line = True
+        self.board_on = False
+        self.stair_message = ""
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -125,6 +127,8 @@ class Game: #initialize class Game
         self.all_lost_found = pg.sprite.Group()
         self.all_trains = pg.sprite.Group()
         self.all_packages = pg.sprite.Group()
+        self.all_departure_boards = pg.sprite.Group()
+        self.all_guide_dots = pg.sprite.Group()
         self.snack_menu_open = False
         self.snack_bought = ""
 
@@ -144,10 +148,10 @@ class Game: #initialize class Game
                     LBench(self,col,row)
                 if tile == 'b':
                     RBench(self,col,row)
-                if tile == '0':
-                    Stair0(self,col,row)
-                if tile == '9':
-                    Stair9(self,col,row)
+                # if tile == '0':
+                #     Stair0(self,col,row)
+                # if tile == '9':
+                #     Stair9(self,col,row)
                 if tile == 'K':
                     Key(self,col,row)
                 if tile == "D":
@@ -168,6 +172,27 @@ class Game: #initialize class Game
                     Track(self, col, row)
                 if tile == "Q":
                     Package(self, col, row)
+                if tile == "A":
+                    DepartureBoard(self, col, row)
+                if tile == "I":
+                    EntranceSign(self, col, row, 1)
+                if tile == "J":
+                    EntranceSign(self, col, row, 2)
+                if tile == "U":
+                    EntranceSign(self, col, row, 3)
+                if tile == "W":
+                    EntranceSign(self, col, row, 4)
+                if tile == "g":
+                    GuideDot(self, col, row)
+                #map each stair marker to its entrance number
+                stair_numbers = {"q": 1,"r": 2,"s": 3,"t": 4}
+                if tile in stair_numbers:
+                    entrance_number = stair_numbers[tile]
+                    #use the right stair sprite for the current level
+                    if self.level == 1:
+                        Stair0(self, col, row, entrance_number)
+                    else:
+                        Stair9(self, col, row, entrance_number)
         for row, tiles in enumerate(self.map.data): #same thing but for player
             for col, tile, in enumerate(tiles):
                 if tile == 'P':
@@ -201,8 +226,9 @@ class Game: #initialize class Game
                     self.e_needs_release = True
                     if not self.open_vending_menu():
                         if not self.enter_train_nearby():
-                            if not self.buy_ticket_nearby():
-                                self.activate_nearby_panel()
+                            if not self.activate_nearby_board():
+                                if not self.buy_ticket_nearby():
+                                    self.activate_nearby_panel()
             if event.type == pg.MOUSEBUTTONDOWN and self.snack_menu_open: #checks any clicks when the menu is open
                 for snack, (button, price) in self.get_snack_buttons().items(): #check each snack button
                     if button.collidepoint(event.pos): #if the click landed on the button
@@ -338,6 +364,15 @@ class Game: #initialize class Game
                     self.ending_timer = 0
                 return True
         return False
+    def activate_nearby_board(self):
+        nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
+        for board in self.all_departure_boards:
+            if nearby_area.colliderect(board.rect):
+                if not self.board_on:
+                    board.turn_on()
+                    self.panelswitch_snd.play()
+                return True
+        return False
     def show_home_screen(self): #used very little help from ChatGPT for the base of this code
         play_color = (155, 190, 160)
         how_color = (170, 155, 195) 
@@ -385,6 +420,8 @@ class Game: #initialize class Game
                 pg.draw.rect(self.screen, toggle_color, toggle_button, border_radius=20)
                 knob_x = toggle_button.right - 20 if self.guiding_line else toggle_button.left + 20
                 pg.draw.circle(self.screen, WHITE, (knob_x, toggle_button.centery), 15)
+                guide_note = pg.font.Font(None, 22).render("Guiding path skips electrical panels and shows other objectives",True,WHITE)
+                self.screen.blit(guide_note, guide_note.get_rect(center=(WIDTH // 2, 435)))
             else:
                 #draw the instructions page
                 title = title_font.render("How to Play", True, WHITE)
@@ -446,6 +483,13 @@ class Game: #initialize class Game
         light_center = (player_screen[0] + self.player.rect.width // 2, player_screen[1] + self.player.rect.height // 2,)
         pg.draw.circle(darkness, (0, 0, 0, 0), light_center, 80) #visible area/transparent circle on center of player
 
+        if self.stair_message:
+            message = pg.font.Font(None, 28).render(self.stair_message, True, WHITE)
+            message_rect = message.get_rect(center=(WIDTH // 2, HEIGHT - 100))
+            background = message_rect.inflate(24, 14)
+            pg.draw.rect(self.screen, (25, 25, 30), background)
+            pg.draw.rect(self.screen, WHITE, background, 2)
+            self.screen.blit(message, message_rect)
         if self.snack_menu_open:
             # I used ChatGPT to help build a popup for the vending machine and the rectangles
             menu = pg.Rect(WIDTH // 2 - 210, HEIGHT // 2 - 100, 420, 200) #the menu box
@@ -470,6 +514,11 @@ class Game: #initialize class Game
                 pg.draw.circle(darkness, (0, 0, 0, 0), panel_center, 550) #transparente circle to show lit area
         
         self.screen.blit(darkness, (0, 0)) #apply darkness
+
+        if self.guiding_line:
+            for dot in self.all_guide_dots:
+                self.screen.blit(dot.image, self.camera.apply(dot))
+
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand player's rect to find nearby panels
         for door in self.all_doors:
             if nearby_area.colliderect(door.rect):
@@ -524,14 +573,17 @@ class Game: #initialize class Game
                     pg.draw.rect(self.screen, (25, 25, 30), background)
                     self.screen.blit(prompt, prompt_rect)
 
-        if self.phone_collected and not self.phone_returned: #only under these conditions prompt comes up
+        if not self.phone_returned:
             nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
             for counter in self.all_lost_found:
                 if nearby_area.colliderect(counter.rect):
-                    counter_screen = self.camera.apply(counter) #convert world pos -> screen pos
-                    prompt = pg.font.Font(None, 20).render("Press Q to return phone", True, WHITE)
+                    counter_screen = self.camera.apply(counter)
+                    if self.phone_collected:
+                        message = "Press Q to return phone"
+                    else:
+                        message = "Find the phone first"
+                    prompt = pg.font.Font(None, 20).render(message, True, WHITE)
                     prompt_rect = prompt.get_rect(midbottom=(counter_screen[0] + TILESIZE // 2, counter_screen[1] - 4))
-                    #draw prompt and a background behind it
                     background = prompt_rect.inflate(12, 8)
                     pg.draw.rect(self.screen, (25, 25, 30), background)
                     self.screen.blit(prompt, prompt_rect)
@@ -549,6 +601,18 @@ class Game: #initialize class Game
                     background = prompt_rect.inflate(12, 8)
                     pg.draw.rect(self.screen, (25, 25, 30), background)
                     self.screen.blit(prompt, prompt_rect)
+        for board in self.all_departure_boards:
+            if nearby_area.colliderect(board.rect):
+                board_screen = self.camera.apply(board)
+                if self.board_on:
+                    message = "Next train: Metro Center - Platform 2"
+                else:
+                    message = "Press E to activate departure board"
+                prompt = pg.font.Font(None, 20).render(message, True, WHITE)
+                prompt_rect = prompt.get_rect(midbottom=(board_screen[0] + board.rect.width // 2, board_screen[1] - 4))
+                background = prompt_rect.inflate(12, 8)
+                pg.draw.rect(self.screen, (25, 25, 30), background)
+                self.screen.blit(prompt, prompt_rect)
 
         # self.draw_text(f"Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4 - 100)
         self.draw_text(f"Money: ${self.money}", 30, (255, 220, 70), 90, HEIGHT - 45)
@@ -564,11 +628,12 @@ class Game: #initialize class Game
             ("Find and collect the phone", self.phone_collected),
             ("Return phone to lost and found", self.phone_returned),
             ("Get a snack", len(self.food_inventory) > 0),
-            ("Pick up the package", self.has_package)
+            ("Pick up the package", self.has_package),
+            ("Activate departure board", self.board_on)
         ]
 
         #draw the black objective panel in the top-right corner
-        panel_rect = pg.Rect(WIDTH - 300, 10, 290, 158)
+        panel_rect = pg.Rect(WIDTH - 300, 10, 290, 181)
         pg.draw.rect(self.screen, BLACK, panel_rect)
         pg.draw.rect(self.screen, WHITE, panel_rect, 2)
         font = pg.font.Font(None, 24)
@@ -603,10 +668,10 @@ class Game: #initialize class Game
         self.level = level
         self.new()  #load the destination level;  initially places the player at P
         #find a destination stair that leads back to the level we just left
-        matching_stairs = [stair for stair in self.all_stairs if stair.target_level == old_level]
+        matching_stairs = [stair for stair in self.all_stairs if stair.target_level == old_level and stair.entrance_number == old_stair.entrance_number]
         if matching_stairs:
             #choose the matching stair closest to the stair the player used
-            destination_stair = matching_stairs[min(stair_index, len(matching_stairs) - 1)]
+            destination_stair = matching_stairs[0]
             #place the player one tile above that stair
             #check the tiles beside the stair, starting above it
             spawn_positions = [
