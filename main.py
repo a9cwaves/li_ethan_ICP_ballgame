@@ -69,6 +69,7 @@ class Game: #initialize class Game
         self.guiding_line = True
         self.board_on = False
         self.stair_message = ""
+        self.restart_requested = False
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -237,7 +238,27 @@ class Game: #initialize class Game
                 self.snack_menu_open = False #close menu
             if event.type == pg.KEYDOWN and event.key == pg.K_q:
                 self.return_phone_nearby()
-
+            if event.type == pg.KEYDOWN and event.key == pg.K_r:
+                self.restart_requested = True
+                self.playing = False
+    def reset_game(self): #reset everything
+        self.level = 1
+        self.time_left = 120
+        self.game_over = False
+        self.won = False
+        self.ending = False
+        self.ending_timer = 0
+        self.transitioning = False
+        self.key_count = 0
+        self.tickets = 0
+        self.money = 100
+        self.powered_panels = set()
+        self.phone_collected = False
+        self.phone_returned = False
+        self.food_inventory = []
+        self.has_package = False
+        self.board_on = False
+        self.e_needs_release = False
     def draw_text(self,text,size,color,x,y):
         font_name = pg.font.match_font('arial') #assigns arial font to font_name
         font = pg.font.Font(font_name, size) #sets the font with size and type from line above
@@ -431,12 +452,13 @@ class Game: #initialize class Game
                     "Press E to use nearby objects and gates",
                     "Complete all quests displayed in top right to board the train",
                     "Reach the train before the timer runs out",
+                    "Press R to restart game",
                     "PAY ATTENTION TO YOUR MONEY AND KEYS"
                 ]
                 #draw each instruction on its own line
                 for i, line in enumerate(instructions):
                     text = small_font.render(line, True, WHITE)
-                    self.screen.blit(text, text.get_rect(center=(WIDTH // 2, 210 + i * 42)))
+                    self.screen.blit(text, text.get_rect(center=(WIDTH // 2, 190 + i * 42)))
                 #draw the back button
                 pg.draw.rect(self.screen, (60, 95, 145), back_button, border_radius=10)
                 back_text = button_font.render("Back", True, WHITE)
@@ -697,6 +719,9 @@ if __name__ == "__main__":
     g.show_home_screen()
 
 while g.running: #keeps window opening forever
+    if g.restart_requested:
+        g.restart_requested = False
+        g.reset_game()
     g.new()
     g.show_countdown()
     if g.running:
