@@ -222,7 +222,6 @@ class Game: #initialize class Game
                     self.playing = False
                 self.running = False
             #E key handler
-            # I used ChatGPT to find a way to check whether the key E is pressed and how clicks are registered
             if event.type == pg.KEYUP and event.key == pg.K_e: #allow E to be used again after released
                 self.e_needs_release = False
             if event.type == pg.KEYDOWN and event.key == pg.K_e:
@@ -317,6 +316,10 @@ class Game: #initialize class Game
         self.all_sprites.update()
         self.update_gate_swipes()
         self.camera.update(self.player)
+
+#I used ChatGPT for the lines of nearby_area, I asked it how to check if the hitbox of the player is in range to the object
+#I learned about the inflate tool, which expands the hitbox of the player while keeping it anchored at the original center
+#this way, whenever the enlargened hitbox touches the object, it will show the prompt I want
 
     def activate_nearby_panel(self):
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
@@ -426,18 +429,18 @@ class Game: #initialize class Game
                         state = "home"
             #draw the menu background and set up fonts
             self.screen.fill((32, 24, 45))
-            title_font = pg.font.Font(None, 72)
-            button_font = pg.font.Font(None, 36)
-            small_font = pg.font.Font(None, 30)
+            title_font = pg.font.SysFont("bahnschrift", 72, bold=True)
+            button_font = pg.font.SysFont("bahnschrift", 36)
+            small_font = pg.font.SysFont("bahnschrift", 28)
             if state == "home":
                 title = title_font.render("One Minute to Metro", True, WHITE)
                 self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 115)))
                 #draw the play button
-                pg.draw.rect(self.screen, play_color, play_button, border_radius=12)
+                pg.draw.rect(self.screen, play_color, play_button)
                 play_text = button_font.render("Play", True, WHITE)
                 self.screen.blit(play_text, play_text.get_rect(center=play_button.center))
                 #draw the how to play button
-                pg.draw.rect(self.screen, how_color, how_button, border_radius=12)
+                pg.draw.rect(self.screen, how_color, how_button,)
                 how_text = button_font.render("How to Play", True, WHITE)
                 self.screen.blit(how_text, how_text.get_rect(center=how_button.center))
                 #draw the guiding line label and toggle
@@ -448,7 +451,8 @@ class Game: #initialize class Game
                 pg.draw.rect(self.screen, toggle_color, toggle_button, border_radius=20)
                 knob_x = toggle_button.right - 20 if self.guiding_line else toggle_button.left + 20
                 pg.draw.circle(self.screen, WHITE, (knob_x, toggle_button.centery), 15)
-                guide_note = pg.font.Font(None, 22).render("Guiding path skips electrical panels and shows other objectives",True,WHITE)
+                guide_note_font = pg.font.SysFont("bahnschrift", 22)
+                guide_note = guide_note_font.render("Guiding path skips electrical panels and shows other objectives",True,WHITE)
                 self.screen.blit(guide_note, guide_note.get_rect(center=(WIDTH // 2, 435)))
             else:
                 #draw the instructions page
@@ -501,10 +505,24 @@ class Game: #initialize class Game
         self.screen.fill(BGCOLOR) #background color
         for sprite in self.all_sprites: 
             #adjust position of sprite the pos in the game world using the camera offset
-            #used chatgpt to help me solve the issue, the previous line would not work, had to use blit
+
+
+#I used ChatGPT to help me apply not only the images for the sprite with side scroller effect
+#but also the other sprites like the train, etc
+#Blit is short for block transfer, and it is a method that copies the pixels from one image onto another
+#and it effectively draws an image onto the screen or background, similar to the original 
+#AI helped me debug it because the sprites would not show up, and it wanted me to use blit
+
+
             self.screen.blit(sprite.image, self.camera.apply(sprite)) #draws each sprite in the screen based on camera (first parameter is image, second is position)
         #adding darkness to the screen with light around the player
         darkness = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA) #layer over the screen
+
+#I used ChatGPT for this
+#I learned that normally, if I use pg.Surface, it will only take the RGB values, making it solid
+#SRCALPHA makes it so that it can take a fourth value, alpha, which allows the color to become opaque and transparent
+#which is what I wanted for the darkness and light, and I will use this for a few sprites and the rest of darkness code
+
         darkness.fill((0, 0, 0, 200)) #fills layer with transparent black color
 
         player_screen = self.camera.apply(self.player) #(x,y) of players top left pos
@@ -520,7 +538,6 @@ class Game: #initialize class Game
             pg.draw.rect(self.screen, WHITE, background, 2)
             self.screen.blit(message, message_rect)
         if self.snack_menu_open:
-            # I used ChatGPT to help build a popup for the vending machine and the rectangles
             menu = pg.Rect(WIDTH // 2 - 210, HEIGHT // 2 - 100, 420, 200) #the menu box
             pg.draw.rect(self.screen, (35, 40, 50), menu) #fill box with color
             pg.draw.rect(self.screen, WHITE, menu, 3) #white border
@@ -546,7 +563,7 @@ class Game: #initialize class Game
 
         if self.guiding_line:
             for dot in self.all_guide_dots:
-                self.screen.blit(dot.image, self.camera.apply(dot))
+                self.screen.blit(dot.image, self.camera.apply(dot)) #uses the same thing as the player sprite, odes it for all of them
 
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2) #expand player's rect to find nearby panels
         for door in self.all_doors:
@@ -557,6 +574,13 @@ class Game: #initialize class Game
                 else:
                     message = "You need a key"
                 prompt = pg.font.Font(None, 20).render(message, True, WHITE)
+
+#popup:
+#I used Google AI overview (Gemini) on how I can create a prompt
+#midbottom is where the rectangle will be anchored at, at the bottom center edge at a specific coordinate (what comes up after)
+#The two parameters makes it so that the prompt will be displayed right above the door but with a four pixel gap
+#it uses [0] and [1] because that is the x,y coordinate, and I will use this for all the other popups
+
                 prompt_rect = prompt.get_rect(midbottom=(door_screen[0] + TILESIZE // 2, door_screen[1] - 4))
                 background = prompt_rect.inflate(12, 8)
                 pg.draw.rect(self.screen, (25, 25, 30), background)
@@ -586,7 +610,6 @@ class Game: #initialize class Game
         for panel in self.all_panels:
             if not panel.powered and nearby_area.colliderect(panel.rect):
                 panel_screen = self.camera.apply(panel)
-                #used chat gpt for the text that pops up once in range
                 prompt = pg.font.Font(None, 20).render("Press E to activate electricity", True, WHITE) #prompt text for instructions
                 prompt_rect = prompt.get_rect(midbottom=(panel_screen[0] + TILESIZE // 2, panel_screen[1] - 4))
                 background = prompt_rect.inflate(12, 8) #behind the prompt so its easier to read
@@ -648,7 +671,13 @@ class Game: #initialize class Game
         self.draw_text(f"Tickets: {self.tickets}", 24, WHITE, WIDTH - 70, HEIGHT - 70)
         self.draw_text(f"Keys: {self.key_count}", 24, WHITE, WIDTH - 70, HEIGHT - 40)
         self.draw_text(f"Time: {int(self.time_left)}", 30, WHITE, WIDTH // 2, 10)
-        #I used ChatGPT to help find a way to display the inventory with the added snacks
+
+#I used a little bit ChatGPT to help find a way to display the inventory with the added snacks
+#The first part takes all the items (the snacks) from the self.food_inventory and displays them as a list with a comma between
+#The if else checks wheter or not if there is actually anything in there, if there is it will say True and join it, if not then say None
+#I learned about the use of "join", which is string method that takes a list and glues them together into one  string 
+#and places whatever string that is called on in between each item
+
         food_text = ", ".join(self.food_inventory) if self.food_inventory else "None" #join snack names with comma, if it's empty -> None
         self.draw_text(f"Food: {food_text}", 20, WHITE, WIDTH // 2, HEIGHT - 40)
 
@@ -688,7 +717,15 @@ class Game: #initialize class Game
         # self.draw_text(f"High Score: " + str(self.high_score), 24, WHITE, WIDTH/2, HEIGHT/12)
         pg.display.flip()
 
-    def change_level(self, level, old_stair): #I used ChatGPT to solve the issue with placing the player in a different spot then the starting position
+
+#I used ChatGPT to solve the issue with placing the player in a different spot then the starting position
+#it still is very glitchy and doesn't work properly most of the time
+#it save previous level number, switches to the new level that player wwants to go to, and calls self.new to instantiate new map
+#then searches the new map for the stairs that connects back to previous level with the same entrance_number that I created
+#tests four spots around the stairs (above, below, left,right) by using a temporary copy of the player's hitbox
+#Lastly, it moves the player to the very first spot that doesn't collide with a wall, and activates self.transitioning to True
+
+    def change_level(self, level, old_stair): 
         old_level = self.level  #remember which level the player is leaving
         #find this stair's position among stairs that lead to the destination level
         source_stairs = [stair for stair in self.all_stairs if stair.target_level == level]

@@ -9,6 +9,18 @@ from os import path
 
 vec = pg.math.Vector2
 
+'''
+For most of the sprites, I had to use rectangles and SRCALPHA instead of the spritesheet because piskel on my computer was very glitchy 
+and for some reason could not draw on it properly, so I used the SRCALPHA I learned from ChatGPT and pg.rect with border radius, 
+which makes the corners of the rectangles rounded out to draw out the sprites, if I have time later on and want to fix it and make it better,
+I can add the new sprites on to my spritesheet and update them
+
+For the rectangles and images I draw for the sprite, it is in the forms of self.image, (RGB), (x,y,width,height) based on the screen position
+It draws from top to bottom so I had to find a way to order them properly, used a little help from Google AI overview to help fix the images to fit
+I put SRCALPHA for the sprites as well because it makes the background transparent and only shows the sprite, which I thought was an easier way 
+
+'''
+
 def collide_hit_rect(one,two):
     return one.hit_rect.colliderect(two.rect)
 
@@ -43,8 +55,6 @@ def collide_with_walls(sprite, group, dir):
             sprite.vel.y = 0
             sprite.hit_rect.centery = sprite.pos.y
         
-
-
 
 class Player(Sprite):
     def __init__(self, game, x, y): #initializes only once
@@ -318,7 +328,7 @@ class Train(Sprite): #I used ChatGPT to help design the trains
         self.image = pg.Surface((TILESIZE * 4, train_height), pg.SRCALPHA)
         for car in range(car_count):
             car_y = car * car_height
-            #rounded body of this cart
+            #rounded body of this cart, which is what border_radius does
             pg.draw.rect(self.image, (55, 125, 175), (4, car_y + 4, TILESIZE * 4 - 8, car_height - 8), border_radius=12)
             #thin yellow stripe along both sides
             pg.draw.rect(self.image, (235, 190, 55), (7, car_y + 12, 4, car_height - 24))
@@ -531,7 +541,6 @@ class Door(Sprite):
         self.groups = game.all_sprites, game.all_walls, game.all_doors
         Sprite.__init__(self, self.groups)
         self.game = game
-        #used chatgpt to help draw the sprite door
         self.image = pg.Surface((TILESIZE, 10))
         self.image.fill((120, 70, 25))
         self.rect = self.image.get_rect()
