@@ -21,13 +21,13 @@ Output: graphics - things are drawn, sound: jump, power up, footsteps, haptics,
 GOALS: 
 turn on all the electrical panels of the station, buy the tickets, find food/snack, 
 find the lost phone and return to lost and found, turn on departure board to see which platform train uses,
-find the right entrance, go down to the train, enter train before time runs out
-if i have time I can add a station map
+collect the package in order to even enter the train, find the right entrance,
+go down to the train, enter train before time runs out
 
 RULES: Player fails if they do not enter train before timer runs out, cannot go out of map, must complete all missions before entering
 
 FEEDBACK: a simple inventory that tracks the item player collects, sound played when player interacts with items
-train coming in has a sound, announcement plays when timer is almost over (signalling that the train will depart soon)
+train coming in has a sound, train ambience
 
 '''
 
@@ -70,6 +70,7 @@ class Game: #initialize class Game
         self.board_on = False
         self.stair_message = ""
         self.restart_requested = False
+        self.leave_sound_played = False
 
     def load_data(self,map):
         print("load_data ran", flush=True) #debug
@@ -88,6 +89,8 @@ class Game: #initialize class Game
         self.vendingmachine_snd = pg.mixer.Sound(path.join(self.snd_dir, "vendingmachine.mp3"))
         self.mc_snd = pg.mixer.Sound(path.join(self.snd_dir, "mcsound.mp3"))
         self.place_snd = pg.mixer.Sound(path.join(self.snd_dir, "place.mp3"))
+        self.train_arrival_snd = pg.mixer.Sound(path.join(self.snd_dir, "train_arrival.mp3"))
+        self.train_leave_snd = pg.mixer.Sound(path.join(self.snd_dir, "train_leave.mp3"))
 
         self.map = Map(path.join(self.game_dir, map))
 
@@ -241,6 +244,9 @@ class Game: #initialize class Game
             if event.type == pg.KEYDOWN and event.key == pg.K_r:
                 self.restart_requested = True
                 self.playing = False
+    def start_station_sound(self):
+        pg.mixer.music.load(path.join(self.snd_dir, "station_ambience.mp3"))
+        pg.mixer.music.play()
     def reset_game(self): #reset everything
         self.level = 1
         self.time_left = 120
@@ -281,16 +287,20 @@ class Game: #initialize class Game
                     self.player.pos.x += (target_x - self.player.pos.x) * self.dt * 4
                     self.player.pos.y += (target_y - self.player.pos.y) * self.dt * 4
                 else:
+                    if not self.leave_sound_played:
+                        self.train_leave_snd.play()
+                        self.leave_sound_played = True
                     #after going in, move player and train away at the same time
                     self.player.pos.y += 100 * self.dt
                     train.rect.y += 100 * self.dt
                 #meep the player's collision and rectangles at its new position
                 self.player.hit_rect.center = self.player.pos
                 self.player.rect.center = self.player.hit_rect.center
-            if self.ending_timer >= 3:
+            if self.ending_timer >= 6:
                 self.won = True
                 self.game_over = True
                 self.ending = False
+                pg.mixer.music.stop()
             self.camera.update(self.player)
             return
         if self.game_over:
@@ -300,17 +310,13 @@ class Game: #initialize class Game
         if self.time_left <= 0:
             self.time_left = 0 #won't display (-) #
             self.game_over = True
+            pg.mixer.music.stop()
             return #stops sprites from moving again
 
         #update sprites and camera
         self.all_sprites.update()
         self.update_gate_swipes()
         self.camera.update(self.player)
-        
-        #respawns the mob once there are no mobs left
-        # if len(self.all_mobs) < 1:
-        #     print("no more mobs")
-        #     self.mob = Mob(self,0,0)
 
     def activate_nearby_panel(self):
         nearby_area = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 2)
@@ -383,6 +389,7 @@ class Game: #initialize class Game
                 if self.objectives_complete():
                     self.ending = True
                     self.ending_timer = 0
+                    self.leave_sound_played = False
                 return True
         return False
     def activate_nearby_board(self):
@@ -725,4 +732,5 @@ while g.running: #keeps window opening forever
     g.new()
     g.show_countdown()
     if g.running:
+        g.start_station_sound()
         g.run()

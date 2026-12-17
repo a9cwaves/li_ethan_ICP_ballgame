@@ -340,12 +340,17 @@ class Train(Sprite): #I used ChatGPT to help design the trains
         self.rect.y = -self.rect.height
         self.target_y = self.game.map.height // 2 - self.rect.height // 2
         self.arrived = False
+        self.sound_played = False
+
     def update(self):
         if not self.arrived: #move train until reaches platform
+            if not self.sound_played:
+                self.game.train_arrival_snd.play()
+                self.sound_played = True
             self.rect.y += 100 * self.game.dt #move down 
             if self.rect.y >= self.target_y: #ending point
                 self.rect.y = self.target_y #stop
-                self.arrived = True #allow plyaer to eneter
+                self.arrived = True #allow player to eneter
 class Track(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_walls
